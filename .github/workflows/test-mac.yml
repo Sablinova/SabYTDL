@@ -16,8 +16,6 @@ jobs:
     runs-on: macos-latest
 
     env:
-      CSC_LINK: ${{ secrets.MAC_CERTS }}
-      CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTS_KEY }}
       CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CERTS != '' && 'true' || 'false' }}
 
     steps:

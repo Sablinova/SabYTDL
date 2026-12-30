@@ -298,6 +298,10 @@ if(require.main == module) {
             console.log(`running test`)
             build().then(() => start(true))
         } else {
+            if(process.env["CSC_LINK"] !== undefined && !process.env["CSC_LINK"].trim()) delete process.env["CSC_LINK"];
+            if(process.env["CSC_KEY_PASSWORD"] !== undefined && !process.env["CSC_KEY_PASSWORD"].trim()) delete process.env["CSC_KEY_PASSWORD"];
+            if(!process.env["CSC_LINK"]) config.mac = Object.assign({}, config.mac, { identity: null });
+
             console.log(`Building for ${process.platform}... (${process.env["CSC_LINK"] && process.env["CSC_KEY_PASSWORD"] ? "SIGNED" : "UNSIGNED"})`);
             
             if(process.argv.find(s => s == `store`)) {

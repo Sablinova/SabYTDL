@@ -36,8 +36,6 @@ jobs:
             os_label: windows
 
     env:
-      CSC_LINK: ${{ secrets.MAC_CERTS }}
-      CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTS_KEY }}
       CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.os_label == 'macos' && secrets.MAC_CERTS != '' && 'true' || 'false' }}
 
     steps:
