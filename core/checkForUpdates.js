@@ -1,5 +1,7 @@
 const sendNotification = require("./sendNotification.js");
 
+const fs = require(`fs`);
+const path = require(`path`);
 const { shell, app, ipcMain } = require(`electron`);
 
 let promises = [];
@@ -160,6 +162,14 @@ module.exports = (manual) => new Promise(async res => {
     autoUpdater.allowDowngrade = true;
     AppUpdater.allowDowngrade = true;
 
+    const hasUpdateConfig = app.isPackaged && process.resourcesPath && fs.existsSync(path.join(process.resourcesPath, `app-update.yml`));
+
+    if(!hasUpdateConfig) {
+        setProgress(null);
+        console.log(`Auto-updater config (app-update.yml) not found; skipping update check.`);
+        return res(null);
+    }
+
     if(!autoUpdater.isUpdaterActive() && manual) {
         setProgress(null);
 
@@ -194,7 +204,11 @@ module.exports = (manual) => new Promise(async res => {
     } else if(!global.updateAvailable || manual) {
         promises.push({res});
         setProgress({ progress: -1, status: `Checking for updates...` });
-        autoUpdater.checkForUpdates();
+        autoUpdater.checkForUpdates().catch((e) => {
+            setProgress(null);
+            console.warn(`Update check failed:`, e);
+            res(null);
+        });
     } else {
         console.log(`refusing to check for updates; updateavailable? ${global.updateAvailable}; manual? ${manual}; checking? ${checkingForUpdates}`)
         res(null);
