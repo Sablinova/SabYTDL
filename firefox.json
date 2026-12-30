@@ -1,0 +1,9 @@
+{
+    "name": "sabytdl",
+    "description": "SabYTDL connector for Firefox",
+    "path": "SabYTDL.exe",
+    "type": "stdio",
+    "allowed_extensions": [
+        "sabytdl@sablinova.com"
+    ]
+}

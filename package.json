@@ -1,0 +1,49 @@
+{
+  "name": "sabytdl",
+  "version": "1.0.0",
+  "description": "SabYTDL — Modern Electron frontend for yt-dlp and FFmpeg.",
+  "main": "index.js",
+  "dependencies": {
+    "adm-zip": "^0.7.2",
+    "auto-launch": "^5.0.6",
+    "electron-updater": "^6.8.11",
+    "sanitize-filename": "^1.6.5",
+    "shell-env": "^4.0.3",
+    "string-similarity": "^4.0.4",
+    "which": "^6.0.1",
+    "ws": "^8.23.4",
+    "yargs": "^17.7.3"
+  },
+  "scripts": {
+    "start": "node build start",
+    "s": "electron .",
+    "electron-builder": "electron-builder",
+    "store": "node build store",
+    "test": "node build test",
+    "dist": "node build publish",
+    "nightly": "node build nightly"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sablinova/SabYTDL.git"
+  },
+  "author": "Sablinova <https://2b.sablinova.com>",
+  "license": "GPL-3.0",
+  "bugs": {
+    "url": "https://github.com/Sablinova/SabYTDL/issues"
+  },
+  "homepage": "https://github.com/Sablinova/SabYTDL#readme",
+  "devDependencies": {
+    "@fontsource/alata": "^5.2.8",
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "animejs": "^3.2.2",
+    "bootstrap": "^5.3.9",
+    "color-scheme": "^1.0.1",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "sharp": "^0.35.6",
+    "showdown": "^2.1.0",
+    "tinycolor2": "^1.6.0",
+    "uglify-js": "^3.19.3"
+  }
+}

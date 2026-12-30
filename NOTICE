@@ -1,0 +1,15 @@
+SabYTDL — Notice of Modifications (GPL-3.0)
+===========================================
+
+This software is distributed under the GNU General Public License v3.0 (see LICENSE).
+
+Derived from: ezytdl v3.0.3 (https://github.com/sylviiu/ezytdl), originally authored
+by sylviiu and licensed under GPL-3.0.
+
+Modifications (2026-12-30):
+- Rebranded application name, identifiers, metadata, UI copy, updater targets,
+  and documentation to SabYTDL.
+- Replaced branding and visual assets with Sablinova / SabYTDL artwork and blue/cyan
+  default theme configuration.
+- Removed upstream legacy winget manifests and art credits for replaced artwork.
+- Maintained runtime compatibility with the external ytdlp-pybridge release dependency.

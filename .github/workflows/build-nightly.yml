@@ -1,0 +1,122 @@
+name: SabYTDL distributable build
+run-name: SabYTDL Build - ${{ github.ref_name }} - ${{ github.run_number }}
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: "Release name (optional)"
+        required: false
+        default: ""
+      publish_release:
+        description: "Publish a GitHub Release with all OS binaries"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os_label }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            os_label: linux
+          - runner: macos-latest
+            os_label: macos
+          - runner: windows-latest
+            os_label: windows
+
+    env:
+      CSC_LINK: ${{ secrets.MAC_CERTS }}
+      CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTS_KEY }}
+      CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.os_label == 'macos' && secrets.MAC_CERTS != '' && 'true' || 'false' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build distributables
+        run: node build.js
+
+      - name: Upload OS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SabYTDL-${{ matrix.os_label }}
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.blockmap
+            dist/*.AppImage
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.dmg
+            dist/latest*.yml
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all OS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Compute release tag and title
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VER=$(node -p "require('./package.json').version")
+            TAG="v${VER}-build.${GITHUB_RUN_NUMBER}"
+          fi
+          TITLE="${{ inputs.release_name }}"
+          if [[ -z "${TITLE}" ]]; then
+            TITLE="SabYTDL ${TAG}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
+          ls -lh artifacts/
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.title }}
+          draft: false
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          generate_release_notes: true
+          body: |
+            <p align="center">
+              <img src="https://raw.githubusercontent.com/Sablinova/SabYTDL/main/.github/banner-rounded.png" alt="SabYTDL" width="720"/>
+            </p>
+
+            Automated cross-platform builds for **Windows** (`.exe` x64/arm64, `.zip` x64), **macOS** (`.dmg` arm64/x64), and **Linux** (`.AppImage`, `.deb`, `.tar.gz`).
+          files: artifacts/*

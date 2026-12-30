@@ -1,0 +1,48 @@
+name: linux build
+run-name: ${{ github.actor }} - ${{ github.event_name }} - ${{ github.sha }}
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check JS files
+        run: |
+          node -e "
+            const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+            function walk(dir) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (['.git', 'node_modules', 'dist'].includes(ent.name)) continue;
+                const p = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(p);
+                else if (ent.name.endsWith('.js')) execFileSync(process.execPath, ['--check', p]);
+              }
+            }
+            walk('.');
+            console.log('Syntax check passed.');
+          "
+
+      - name: Verify unpacked build
+        run: node build.js pack --build-number ${{ github.run_number }}
