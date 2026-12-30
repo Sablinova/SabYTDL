@@ -5,7 +5,8 @@ module.exports = (context) => new Promise(async res => {
 
     for(const file of scripts) {
         console.log(`\n\n----------------- running script ${file}`);
-        await require(`./scripts/${file}`).beforePack ? require(`./scripts/${file}`).beforePack({ ...context }) : null;
+        const mod = require(`./scripts/${file}`);
+        if (typeof mod.beforePack === `function`) await mod.beforePack({ ...context });
     }
 
     res();
