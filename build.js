@@ -176,7 +176,7 @@ const getFullMetadata = () => new Promise(async res => {
             Version: pkg.version,
             Commit: obj.fullCommitHash || `unknown`,
             Built: obj.buildDate || global.startTime,
-            "Maintained by": "[**Sablinova**](https://2b.sablinova.com)",
+            "Maintained by": "&nbsp;[**Sablinova**](https://2b.sablinova.com)",
         },
     });
 
