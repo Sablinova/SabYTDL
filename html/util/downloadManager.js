@@ -87,6 +87,11 @@ var initDownloadManager = (force) => {
                 reset: (card) => {
                     card.style.opacity = 1;
                     if(!card.querySelector(`#pausePlayButton`).classList.contains(`d-none`)) card.querySelector(`#pausePlayButton`).classList.add(`d-none`);
+                    const oldErrBtn = card.querySelector(`#errorMsgsButton`);
+                    if(oldErrBtn) oldErrBtn.remove();
+                    const oldRequeueBtn = card.querySelector(`#requeueButton`);
+                    if(oldRequeueBtn) oldRequeueBtn.remove();
+                    if(card.querySelector(`#innerFormatCard`)) card.querySelector(`#innerFormatCard`).style.backgroundColor = ``;
             
                     card.querySelectorAll(`.icon`).forEach(icon => {
                         if(!icon.classList.contains(`d-none`)) icon.classList.add(`d-none`)
@@ -166,26 +171,29 @@ var initDownloadManager = (force) => {
                             card.querySelector(`#formatDownload`).after(errorMsgsBtn);
                         };
 
-                        const requeueButton = btn.cloneNode(true);
+                        if(!card.querySelector(`#requeueButton`)) {
+                            const requeueButton = btn.cloneNode(true);
 
-                        const downloadIcon = requeueButton.querySelector(`#downloadicon`);
+                            const downloadIcon = requeueButton.querySelector(`#downloadicon`);
 
-                        requeueButton.querySelectorAll(`.icon`).forEach(icon => {
-                            if(!icon.classList.contains(`d-none`)) icon.classList.add(`d-none`)
-                        });
-
-                        downloadIcon.className = `fas fa-redo-alt`;
-
-                        requeueButton.id = `requeueButton`;
-
-                        requeueButton.onclick = () => {
-                            mainQueue.action({
-                                action: `requeue`,
-                                id: card.id.split(`-`)[1]
+                            requeueButton.querySelectorAll(`.icon`).forEach(icon => {
+                                if(!icon.classList.contains(`d-none`)) icon.classList.add(`d-none`)
                             });
-                        };
 
-                        card.querySelector(`#formatDownload`).after(requeueButton);
+                            downloadIcon.className = `fas fa-redo-alt`;
+
+                            requeueButton.id = `requeueButton`;
+                            requeueButton.title = `Retry download`;
+
+                            requeueButton.onclick = () => {
+                                mainQueue.action({
+                                    action: `requeue`,
+                                    id: card.id.split(`-`)[1]
+                                });
+                            };
+
+                            card.querySelector(`#formatDownload`).after(requeueButton);
+                        }
                     }
                 },
                 active: (card) => {
@@ -311,10 +319,17 @@ var initDownloadManager = (force) => {
             downloadsQueue.appendChild(pageButtons);
         
             clearQueueDiv.style.marginTop = `7px`;
+            clearQueueDiv.style.flexWrap = `wrap`;
+            clearQueueDiv.style.gap = `6px`;
         
             const clearCompletedButton = pageBtn.cloneNode(true);
             clearCompletedButton.innerHTML = `Clear Completed`;
             clearQueueDiv.appendChild(clearCompletedButton);
+
+            const retryFailedButton = pageBtn.cloneNode(true);
+            retryFailedButton.innerHTML = `Retry Failed`;
+            retryFailedButton.classList.add(`sab-retry-failed-btn`, `d-none`);
+            clearQueueDiv.appendChild(retryFailedButton);
         
             const openFolder = pageBtn.cloneNode(true);
             openFolder.innerHTML = `Open Folder`;
@@ -508,16 +523,23 @@ var initDownloadManager = (force) => {
                     clearCompletedButton.onclick = () => {};
                 }
         
+                if(completeAndFailed.length > 0 && !disableAnyways) {
+                    retryFailedButton.classList.remove(`d-none`);
+                    retryFailedButton.disabled = false;
+                    retryFailedButton.style.opacity = `1`;
+                    retryFailedButton.innerHTML = `Retry Failed (${completeAndFailed.length})`;
+                    retryFailedButton.onclick = () => mainQueue.action({ action: `requeue`, id: completeAndFailed.map(o => o.id) });
+                } else {
+                    retryFailedButton.classList.add(`d-none`);
+                    retryFailedButton.disabled = true;
+                    retryFailedButton.onclick = () => {};
+                }
+
                 if(totalQueue.filter(o => o.state != `active` && o.state != `paused` && o.state != `complete`).length > 0 && !disableAnyways) {
                     clearQueueButton.opacity = 1;
                     clearQueueButton.disabled = false;
                     clearQueueButton.innerHTML = `Clear Queue (${totalQueue.filter(o => o.state != `active` && o.state != `paused` && o.state != `complete`).length})`;
                     clearQueueButton.onclick = () => clearFromQueue(totalQueue.filter(o => o.state != `active` && o.state != `paused` && o.state != `complete`));
-                } else if(completeAndFailed.length > 0 && !disableAnyways) {
-                    clearQueueButton.opacity = 1;
-                    clearQueueButton.disabled = false;
-                    clearQueueButton.innerHTML = `Restart Failed (${completeAndFailed.length})`;
-                    clearQueueButton.onclick = () => mainQueue.action({ action: `requeue`, id: completeAndFailed.map(o => o.id) })
                 } else {
                     clearQueueButton.opacity = 0.5;
                     clearQueueButton.disabled = true;

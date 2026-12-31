@@ -11,15 +11,19 @@
         return `${m}:${`${sec}`.padStart(2, `0`)}`;
     };
 
+    const stopFade = () => {
+        if(activeFadeTimer) {
+            clearInterval(activeFadeTimer);
+            activeFadeTimer = null;
+        }
+    };
+
     const stopActivePreview = () => {
         if(activeTimer) {
             clearInterval(activeTimer);
             activeTimer = null;
         }
-        if(activeFadeTimer) {
-            clearInterval(activeFadeTimer);
-            activeFadeTimer = null;
-        }
+        stopFade();
         if(activeAudio) {
             const old = activeAudio;
             activeAudio = null;
@@ -38,6 +42,58 @@
 
     window.stopMediaPreview = stopActivePreview;
 
+    const applyClipToTrim = async (headingContainer, clip) => {
+        const listbox = headingContainer.closest(`#listbox`) || document.querySelector(`#listbox`);
+        if(!listbox || !clip) return false;
+
+        const qualityButtons = listbox.querySelector(`#qualityButtons`);
+        const saveOptions = qualityButtons && qualityButtons.querySelector(`#saveOptions`);
+        if(saveOptions && saveOptions.classList.contains(`d-none`)) {
+            const openBtn = qualityButtons.querySelector(`#downloadBest:not(.d-none)`)
+                || qualityButtons.querySelector(`.downloadBestFormat:not(.d-none)`);
+            if(openBtn) openBtn.click();
+            await new Promise(r => setTimeout(r, 80));
+        }
+
+        const activeSaveOpts = (qualityButtons && qualityButtons.querySelector(`#saveOptions`)) || listbox.querySelector(`#saveOptions`);
+        if(!activeSaveOpts) return false;
+
+        const trimOptions = activeSaveOpts.querySelector(`#trimOptions`);
+        if(!trimOptions || trimOptions.classList.contains(`d-none`)) {
+            const ffmpegOptions = activeSaveOpts.querySelector(`#ffmpegOptions`);
+            const convertBtn = activeSaveOpts.querySelector(`#convertDownload`);
+            if(ffmpegOptions && ffmpegOptions.classList.contains(`d-none`) && convertBtn && !convertBtn.classList.contains(`d-none`)) {
+                convertBtn.click();
+                await new Promise(r => setTimeout(r, 120));
+            }
+        }
+
+        const trimFrom = activeSaveOpts.querySelector(`#trimFrom`);
+        const trimTo = activeSaveOpts.querySelector(`#trimTo`);
+        const trimFromInput = activeSaveOpts.querySelector(`#trimFromInput`);
+        const trimToInput = activeSaveOpts.querySelector(`#trimToInput`);
+        const finalTrimOptions = activeSaveOpts.querySelector(`#trimOptions`);
+        if(!trimFrom || !trimTo || !finalTrimOptions || finalTrimOptions.classList.contains(`d-none`)) return false;
+
+        const maxMs = Number(trimTo.max) || 0;
+        if(maxMs <= 0) return false;
+
+        const fromMs = Math.max(0, Math.min(Math.round(clip.start * 1000), maxMs));
+        const toMs = Math.max(fromMs, Math.min(Math.round(clip.end * 1000), maxMs));
+
+        trimFrom.value = `0`;
+        trimFrom.dispatchEvent(new Event(`input`, { bubbles: true }));
+        trimTo.value = `${toMs}`;
+        trimTo.dispatchEvent(new Event(`input`, { bubbles: true }));
+        trimFrom.value = `${fromMs}`;
+        trimFrom.dispatchEvent(new Event(`input`, { bubbles: true }));
+        if(trimFromInput) trimFromInput.dispatchEvent(new Event(`blur`, { bubbles: true }));
+        if(trimToInput) trimToInput.dispatchEvent(new Event(`blur`, { bubbles: true }));
+
+        finalTrimOptions.scrollIntoView({ behavior: `smooth`, block: `center` });
+        return true;
+    };
+
     window.attachPreviewButton = (headingContainer, info) => {
         if(!headingContainer || !info || info.entries || !window.mainQueue || typeof window.mainQueue.getPreview != `function`) return;
 
@@ -50,6 +106,16 @@
         const duration = Number(info.originalDuration || (info.duration && typeof info.duration == `number` ? info.duration : (info.duration && info.duration.units ? info.duration.units.ms / 1000 : 0))) || 0;
         const hasAudioFmt = Array.isArray(info.formats) && info.formats.some(f => f && f.audio && f.url);
         if(!title && !hasAudioFmt) return;
+
+        let selectedLen = 30;
+        let lastClip = null;
+        let activePreview = null;
+        let activeStartAt = 0;
+        let activeClipDur = 30;
+        let isPlaying = false;
+        let isLoading = false;
+        let isDragging = false;
+        let fading = false;
 
         const bar = document.createElement(`div`);
         bar.className = `sab-preview-bar`;
@@ -66,35 +132,141 @@
         const infoCol = document.createElement(`div`);
         infoCol.className = `sab-preview-info`;
 
+        const topRow = document.createElement(`div`);
+        topRow.className = `sab-preview-top`;
+
         const label = document.createElement(`div`);
         label.className = `sab-preview-label`;
-        label.textContent = `Preview 30s`;
+        label.textContent = `Preview ${selectedLen}s`;
 
-        const progressWrap = document.createElement(`div`);
-        progressWrap.className = `sab-preview-progress`;
-        const progressFill = document.createElement(`div`);
-        progressFill.className = `sab-preview-progress-fill`;
-        progressWrap.appendChild(progressFill);
+        const actions = document.createElement(`div`);
+        actions.className = `sab-preview-actions`;
 
-        infoCol.appendChild(label);
-        infoCol.appendChild(progressWrap);
+        const lenToggle = document.createElement(`button`);
+        lenToggle.type = `button`;
+        lenToggle.className = `sab-preview-pill`;
+        lenToggle.textContent = `${selectedLen}s`;
+        lenToggle.title = `Toggle preview clip length (15s / 30s)`;
+        lenToggle.setAttribute(`aria-label`, `Toggle preview length between 15 and 30 seconds`);
+
+        const trimBtn = document.createElement(`button`);
+        trimBtn.type = `button`;
+        trimBtn.className = `sab-preview-pill sab-preview-trim-btn`;
+        trimBtn.textContent = `Use in Trim`;
+        trimBtn.disabled = true;
+        trimBtn.title = `Play a preview first to fill Trim From / To`;
+
+        actions.appendChild(lenToggle);
+        actions.appendChild(trimBtn);
+        topRow.appendChild(label);
+        topRow.appendChild(actions);
+
+        const scrubber = document.createElement(`input`);
+        scrubber.type = `range`;
+        scrubber.className = `sab-preview-scrubber`;
+        scrubber.min = `0`;
+        scrubber.max = `1000`;
+        scrubber.value = `0`;
+        scrubber.disabled = true;
+        scrubber.setAttribute(`aria-label`, `Seek preview clip`);
+        scrubber.style.setProperty(`--sab-preview-pct`, `0%`);
+
+        infoCol.appendChild(topRow);
+        infoCol.appendChild(scrubber);
 
         bar.appendChild(btn);
         bar.appendChild(infoCol);
         headingContainer.appendChild(bar);
 
-        let isPlaying = false;
-        let isLoading = false;
+        const setScrubberPct = (pct) => {
+            const clamped = Math.max(0, Math.min(100, pct));
+            scrubber.value = `${Math.round(clamped * 10)}`;
+            scrubber.style.setProperty(`--sab-preview-pct`, `${clamped}%`);
+        };
 
-        const resetUI = (msg = `Preview 30s`) => {
+        const updateTrimTooltip = () => {
+            if(!lastClip) {
+                trimBtn.disabled = true;
+                trimBtn.title = `Play a preview first to fill Trim From / To`;
+                return;
+            }
+            trimBtn.disabled = false;
+            const offsetNote = /youtube/i.test(lastClip.source || ``)
+                ? `matching the previewed clip`
+                : `0:00–${formatSec(lastClip.end)} (${lastClip.source} clip offset)`;
+            trimBtn.title = `Set Trim ${formatSec(lastClip.start)} – ${formatSec(lastClip.end)} (${offsetNote})`;
+        };
+
+        const resetUI = (msg = `Preview ${selectedLen}s`) => {
             isPlaying = false;
             isLoading = false;
+            isDragging = false;
+            fading = false;
+            activePreview = null;
             btn.disabled = false;
             icon.className = `fas fa-play`;
             label.textContent = msg;
-            progressFill.style.width = `0%`;
+            scrubber.disabled = true;
+            setScrubberPct(0);
             bar.classList.remove(`is-playing`);
+            updateTrimTooltip();
         };
+
+        lenToggle.addEventListener(`click`, () => {
+            selectedLen = selectedLen === 30 ? 15 : 30;
+            lenToggle.textContent = `${selectedLen}s`;
+            btn.setAttribute(`aria-label`, `Preview popular ${selectedLen}-second clip`);
+            if(isPlaying && activeAudio) {
+                const maxByAudio = Number.isFinite(activeAudio.duration) ? Math.max(1, activeAudio.duration - activeStartAt) : selectedLen;
+                activeClipDur = Math.min(selectedLen, maxByAudio);
+                if(lastClip) {
+                    lastClip = {
+                        start: activeStartAt,
+                        end: activeStartAt + activeClipDur,
+                        source: activePreview ? activePreview.source : ``,
+                    };
+                    updateTrimTooltip();
+                }
+                const elapsed = Math.max(0, activeAudio.currentTime - activeStartAt);
+                if(elapsed >= activeClipDur) {
+                    stopActivePreview();
+                }
+            } else if(!isLoading) {
+                label.textContent = `Preview ${selectedLen}s`;
+            }
+        });
+
+        scrubber.addEventListener(`pointerdown`, () => { isDragging = true; });
+        scrubber.addEventListener(`pointerup`, () => { isDragging = false; });
+        scrubber.addEventListener(`input`, () => {
+            if(!isPlaying || !activeAudio) return;
+            const pct = Math.max(0, Math.min(100, Number(scrubber.value) / 10));
+            const targetOffset = (pct / 100) * activeClipDur;
+            activeAudio.currentTime = activeStartAt + targetOffset;
+            setScrubberPct(pct);
+            const remaining = Math.max(0, activeClipDur - targetOffset);
+            if(remaining > 1.5 && fading) {
+                stopFade();
+                fading = false;
+                activeAudio.volume = 0.9;
+            }
+            if(activePreview) {
+                label.textContent = `${activePreview.source} · ${formatSec(targetOffset)} / ${formatSec(activeClipDur)}`;
+            }
+        });
+        scrubber.addEventListener(`change`, () => { isDragging = false; });
+
+        trimBtn.addEventListener(`click`, async () => {
+            if(!lastClip) return;
+            const prevText = trimBtn.textContent;
+            trimBtn.disabled = true;
+            const ok = await applyClipToTrim(headingContainer, lastClip);
+            trimBtn.textContent = ok ? `Trim set!` : `Unavailable`;
+            setTimeout(() => {
+                trimBtn.textContent = prevText;
+                updateTrimTooltip();
+            }, 1500);
+        });
 
         btn.addEventListener(`click`, async () => {
             if(isPlaying || isLoading) {
@@ -142,33 +314,47 @@
             audio.volume = 0.9;
             audio.src = preview.url;
 
-            const startAt = Number(preview.start) || 0;
-            const clipDuration = Number(preview.clipDuration) || 30;
+            const rawStart = Number(preview.start) || 0;
+            const rawClipDur = Number(preview.clipDuration) || 30;
+            activePreview = preview;
+            activeStartAt = rawStart;
+            activeClipDur = Math.min(selectedLen, rawClipDur);
 
             activeAudio = audio;
             activeCleanup = () => resetUI();
 
             const beginPlayback = () => {
                 if(activeAudio !== audio) return;
-                if(startAt > 0 && Number.isFinite(audio.duration) && startAt < audio.duration - 2) {
-                    audio.currentTime = startAt;
+                if(Number.isFinite(audio.duration) && audio.duration > 0) {
+                    if(activeStartAt >= audio.duration - 1) activeStartAt = 0;
+                    activeClipDur = Math.min(activeClipDur, Math.max(1, audio.duration - activeStartAt));
+                    if(activeStartAt > 0) audio.currentTime = activeStartAt;
                 }
+                lastClip = {
+                    start: activeStartAt,
+                    end: activeStartAt + activeClipDur,
+                    source: preview.source,
+                };
+                updateTrimTooltip();
+
                 audio.play().then(() => {
+                    if(activeAudio !== audio) return;
                     isLoading = false;
                     isPlaying = true;
+                    fading = false;
                     icon.className = `fas fa-stop`;
+                    scrubber.disabled = false;
                     bar.classList.add(`is-playing`);
-
-                    const startedWall = Date.now();
-                    let fading = false;
 
                     activeTimer = setInterval(() => {
                         if(activeAudio !== audio) return;
-                        const elapsed = (Date.now() - startedWall) / 1000;
-                        const remaining = Math.max(0, clipDuration - elapsed);
-                        const pct = Math.min(100, (elapsed / clipDuration) * 100);
-                        progressFill.style.width = `${pct}%`;
-                        label.textContent = `${preview.source} · ${formatSec(remaining)}`;
+                        const elapsed = Math.max(0, audio.currentTime - activeStartAt);
+                        const remaining = Math.max(0, activeClipDur - elapsed);
+                        if(!isDragging) {
+                            const pct = activeClipDur > 0 ? Math.min(100, (elapsed / activeClipDur) * 100) : 0;
+                            setScrubberPct(pct);
+                            label.textContent = `${preview.source} · ${formatSec(elapsed)} / ${formatSec(activeClipDur)}`;
+                        }
 
                         if(remaining <= 1.5 && !fading) {
                             fading = true;
@@ -177,14 +363,11 @@
                             activeFadeTimer = setInterval(() => {
                                 const t = Math.min(1, (Date.now() - fadeStart) / 1400);
                                 audio.volume = Math.max(0, startVol * (1 - t));
-                                if(t >= 1) {
-                                    clearInterval(activeFadeTimer);
-                                    activeFadeTimer = null;
-                                }
+                                if(t >= 1) stopFade();
                             }, 50);
                         }
 
-                        if(elapsed >= clipDuration) {
+                        if(elapsed >= activeClipDur) {
                             stopActivePreview();
                         }
                     }, 120);

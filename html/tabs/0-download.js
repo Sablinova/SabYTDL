@@ -107,6 +107,15 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                 input.disabled = true;
                 button.disabled = true;
                 pasteButton.disabled = true;
+                const bt = container.querySelector(`#bulkModeToggle`);
+                if(bt) bt.disabled = true;
+                const ba = container.querySelector(`#bulkAddCurrent`);
+                if(ba) ba.disabled = true;
+                const bp = container.querySelector(`#bulkPanel`);
+                if(bp && !bp.classList.contains(`d-none`)) {
+                    bp.classList.add(`d-none`);
+                    if(bt) bt.setAttribute(`aria-expanded`, `false`);
+                }
         
                 searchButtons.forEach(btn => {
                     btn.disabled = true;
@@ -125,6 +134,10 @@ if(!tabs[`Download`]) tabs[`Download`] = {
             enable: () => {
                 input.disabled = false;
                 button.disabled = false;
+                const bt = container.querySelector(`#bulkModeToggle`);
+                if(bt) bt.disabled = false;
+                const ba = container.querySelector(`#bulkAddCurrent`);
+                if(ba) ba.disabled = false;
         
                 searchButtons.forEach(btn => {
                     btn.disabled = false;
@@ -1030,7 +1043,15 @@ if(!tabs[`Download`]) tabs[`Download`] = {
         
                                 console.log(format.format_id)
         
-                                startDownload(card, getSaveOptions(card, Object.assign({}, info, { formats: [ format ], selectedConversion: format.selectedConversion, trim: format.trim }), { format: format.format_id }))
+                                const resolvedFormat = (recMeta && format.video && !format.audio)
+                                    ? (format.ext === `mp4`
+                                        ? `${format.format_id}+ba[ext=m4a]/${format.format_id}+ba/${format.format_id}`
+                                        : (format.ext === `webm`
+                                            ? `${format.format_id}+ba[ext=webm]/${format.format_id}+ba/${format.format_id}`
+                                            : `${format.format_id}+ba/${format.format_id}`))
+                                    : format.format_id;
+
+                                startDownload(card, getSaveOptions(card, Object.assign({}, info, { formats: [ format ], selectedConversion: format.selectedConversion, trim: format.trim }), { format: resolvedFormat }))
                             }
         
                             //card.querySelector(`#convertDownload`).parentElement.removeChild(card.querySelector(`#convertDownload`));
@@ -1352,6 +1373,17 @@ if(!tabs[`Download`]) tabs[`Download`] = {
         
         button.onclick = () => processURL();
 
+        const bulkModeToggle = container.querySelector(`#bulkModeToggle`);
+        const bulkAddCurrent = container.querySelector(`#bulkAddCurrent`);
+        const bulkPanel = container.querySelector(`#bulkPanel`);
+        const bulkInput = container.querySelector(`#bulkInput`);
+        const bulkCountBadge = container.querySelector(`#bulkCountBadge`);
+        const bulkPasteButton = container.querySelector(`#bulkPasteButton`);
+        const bulkClearButton = container.querySelector(`#bulkClearButton`);
+        const bulkAddTagsButton = container.querySelector(`#bulkAddTagsButton`);
+        const bulkQueueButton = container.querySelector(`#bulkQueueButton`);
+        const bulkStatus = container.querySelector(`#bulkStatus`);
+
         const pasteClick = () => {
             if(!input.disabled) navigator.clipboard.readText().then(text => {
                 input.value = text;
@@ -1359,55 +1391,169 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                 input.focus();
             });
         };
+
+        const clearClick = () => {
+            if(!input.disabled) {
+                input.value = ``;
+                changesMadeToInput = true;
+                centerURLBox(true);
+                refreshSelectionBox();
+                input.focus();
+            }
+        };
         
-        pasteButton.onclick = pasteClick
+        pasteButton.onclick = pasteClick;
+
+        const updateBulkBadge = () => {
+            if(!bulkModeToggle) return;
+            const tagCount = getSearchTags(container).length;
+            const span = bulkModeToggle.querySelector(`span`);
+            if(span) span.textContent = tagCount > 0 ? `Bulk Download (${tagCount})` : `Bulk Download`;
+        };
+        searchTagsEditCallback(container, updateBulkBadge);
+
+        const parseBulkUrls = (raw) => {
+            const lines = `${raw || ``}`.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const valid = [];
+            const seen = new Set();
+            let invalid = 0;
+            for(const line of lines) {
+                if(!line.split(`?`)[0].match(genericURLRegex)) {
+                    invalid++;
+                    continue;
+                }
+                try {
+                    const parsed = new URL(line);
+                    if(!/^https?:$/i.test(parsed.protocol)) {
+                        invalid++;
+                        continue;
+                    }
+                    if(!seen.has(line)) {
+                        seen.add(line);
+                        valid.push(line);
+                    }
+                } catch(e) {
+                    invalid++;
+                }
+            }
+            return { valid, invalid };
+        };
+
+        const updateBulkCount = () => {
+            if(!bulkInput || !bulkCountBadge) return;
+            const { valid, invalid } = parseBulkUrls(bulkInput.value);
+            bulkCountBadge.textContent = `${valid.length} URL${valid.length === 1 ? `` : `s`}${invalid ? ` · ${invalid} skipped` : ``}`;
+            if(bulkQueueButton) bulkQueueButton.disabled = valid.length === 0 && getSearchTags(container).length === 0;
+            if(bulkAddTagsButton) bulkAddTagsButton.disabled = valid.length === 0;
+        };
+
+        const toggleBulkPanel = (forceOpen) => {
+            if(!bulkPanel || !bulkModeToggle) return;
+            const open = typeof forceOpen === `boolean` ? forceOpen : bulkPanel.classList.contains(`d-none`);
+            bulkPanel.classList.toggle(`d-none`, !open);
+            bulkModeToggle.setAttribute(`aria-expanded`, open ? `true` : `false`);
+            if(open) {
+                updateBulkCount();
+                if(bulkInput) bulkInput.focus();
+            }
+            centerURLBox(true);
+        };
+
+        if(bulkModeToggle && bulkPanel) {
+            bulkModeToggle.onclick = () => toggleBulkPanel();
+            if(bulkInput) bulkInput.addEventListener(`input`, () => {
+                if(bulkStatus) bulkStatus.textContent = ``;
+                updateBulkCount();
+            });
+            if(bulkPasteButton && bulkInput) bulkPasteButton.onclick = () => {
+                navigator.clipboard.readText().then(text => {
+                    if(!text) return;
+                    const existing = bulkInput.value.trim();
+                    bulkInput.value = existing ? `${existing}\n${text.trim()}` : text.trim();
+                    updateBulkCount();
+                });
+            };
+            if(bulkClearButton && bulkInput) bulkClearButton.onclick = () => {
+                bulkInput.value = ``;
+                if(bulkStatus) bulkStatus.textContent = ``;
+                updateBulkCount();
+                bulkInput.focus();
+            };
+            if(bulkAddTagsButton && bulkInput) bulkAddTagsButton.onclick = () => {
+                const { valid, invalid } = parseBulkUrls(bulkInput.value);
+                let added = 0;
+                for(const u of valid) {
+                    if(addURL(u)) added++;
+                }
+                if(added > 0) bulkInput.value = ``;
+                updateBulkCount();
+                updateBulkBadge();
+                if(bulkStatus) bulkStatus.textContent = added > 0
+                    ? `Added ${added} URL${added === 1 ? `` : `s`} to batch${invalid ? ` (${invalid} invalid skipped)` : ``}.`
+                    : `No valid URLs found (include https://).`;
+            };
+            if(bulkQueueButton && bulkInput) bulkQueueButton.onclick = () => {
+                const { valid } = parseBulkUrls(bulkInput.value);
+                for(const u of valid) addURL(u);
+                if(valid.length > 0) bulkInput.value = ``;
+                updateBulkCount();
+                updateBulkBadge();
+                if(getSearchTags(container).length > 0) {
+                    input.value = ``;
+                    toggleBulkPanel(false);
+                    processURL();
+                } else if(bulkStatus) {
+                    bulkStatus.textContent = `Paste at least one valid URL first.`;
+                }
+            };
+        }
         
         const refreshSelectionBox = () => {
             if(!progressObj) {
                 const enterIcon = button.querySelector(`#icon`);
                 const icon = pasteButton.querySelector(`#icon`);
+                const hasText = input.value.length > 0;
+                const isURL = hasText && Boolean(input.value.trim().split(`?`)[0].match(genericURLRegex));
 
-                console.log(`plus icon classname`, icon.className)
+                if(hasText) {
+                    if(icon.className != `fas fa-times`) icon.className = `fas fa-times`;
+                    pasteButton.onclick = clearClick;
+                    pasteButton.title = `Clear input`;
+                    pasteButton.setAttribute(`aria-label`, `Clear input`);
+                } else {
+                    if(icon.className != `far fa-clipboard`) icon.className = `far fa-clipboard`;
+                    pasteButton.onclick = pasteClick;
+                    pasteButton.title = `Paste from Clipboard`;
+                    pasteButton.setAttribute(`aria-label`, `Paste from Clipboard`);
+                }
 
-                selectionBox.show(null, false);
+                if(bulkAddCurrent) bulkAddCurrent.classList.toggle(`d-none`, !isURL);
 
-                if(input.value.split(`?`)[0].match(genericURLRegex) && input.value.length > 0) {
-                    console.log(`matches url`)
+                if(isURL) {
                     selectionBox.hide(null, false);
-
-                    if(icon.className != `fas fa-plus-circle`) {
-                        icon.className = `fas fa-plus-circle`;
-                        pasteButton.onclick = () => {
-                            console.log(`paste button clicked with plus icon -- ${input.disabled}`)
-                            if(!input.disabled) {
-                                const result = addURL(input.value)
-                                if(result) {
-                                    console.log(`added url (result: ${result})`)
-                                    input.value = ``;
-                                    refreshSelectionBox();
-                                } else console.log(`failed to add url (result: ${result})`)
-                            }
-                        }
-                    };
-
                     if(enterIcon.className != `fas fa-chevron-circle-right`) enterIcon.className = `fas fa-chevron-circle-right`;
                 } else {
-                    console.log(`does not match url`)
                     selectionBox.show(null, false);
-
-                    if(icon.className != `far fa-clipboard`) {
-                        icon.className = `far fa-clipboard`;
-                        pasteButton.onclick = pasteClick;
-                    }
-
                     if(enterIcon.className != `fas fa-magnifying-glass`) enterIcon.className = `fas fa-magnifying-glass`;
                 }
             }
         }
 
+        if(bulkAddCurrent) {
+            bulkAddCurrent.onclick = () => {
+                if(!input.disabled && addURL(input.value.trim())) {
+                    input.value = ``;
+                    updateBulkBadge();
+                    refreshSelectionBox();
+                    input.focus();
+                }
+            };
+        }
+
         const addURL = (str) => {
             try {
-                const url = new URL(str);
+                const clean = `${str || ``}`.trim();
+                const url = new URL(clean);
 
                 console.log(`url:`, url)
 
@@ -1417,7 +1563,7 @@ if(!tabs[`Download`]) tabs[`Download`] = {
 
                 if(afterHostname.length > 15) afterHostname = afterHostname.slice(0, 15) + `...`
 
-                const args = { url: str, name: (url.hostname.split(`.`).slice(-2)[0]) + `: ` + afterHostname }
+                const args = { url: clean, name: (url.hostname.split(`.`).slice(-2)[0]) + `: ` + afterHostname }
 
                 createSearchTag(args);
                 

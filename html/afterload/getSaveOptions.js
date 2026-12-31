@@ -10,6 +10,20 @@ const getSaveOptions = (node, info, overrideDownloadObj, {
 
     let convert = (info.selectedConversion && hasFFmpeg) ? true : false;
 
+    const trimValues = {};
+    const trimOptionsEl = node.querySelector(`#trimOptions`);
+    const trimFromEl = node.querySelector(`#trimFrom`);
+    const trimToEl = node.querySelector(`#trimTo`);
+    if(hasFFmpeg && trimOptionsEl && !trimOptionsEl.classList.contains(`d-none`) && trimFromEl && trimToEl && !trimFromEl.disabled && !trimToEl.disabled) {
+        const fromMs = Number(trimFromEl.value) || 0;
+        const toMs = Number(trimToEl.value) || 0;
+        const maxMs = Number(trimToEl.max) || 0;
+        if(maxMs > 0) {
+            if(fromMs > 0 && !ignore.find(o => o == `trimFrom`)) trimValues.trimFrom = util.time(fromMs, null, { allowZero: true, allowMS: true }).timestamp;
+            if(toMs > 0 && toMs < maxMs && !ignore.find(o => o == `trimTo`)) trimValues.trimTo = util.time(toMs, null, { allowZero: true, allowMS: true }).timestamp;
+        }
+    }
+
     if(convert) {
         convert = true;
 
@@ -26,15 +40,18 @@ const getSaveOptions = (node, info, overrideDownloadObj, {
                 if(n && n.placeholder && n.id && !ignore.find(o => o == n.id)) convertInfo[n.id] = n.value;
             });
         } else if(info.selectedConversion.options) {
-            convertInfo = info.selectedConversion.options;
+            convertInfo = Object.assign({}, info.selectedConversion.options);
         } else throw new Error(`Invalid conversion option -- not custom and doesn't have options obj`, info.selectedConversion)
 
-        console.log(node.querySelector(`#trimContainer`), node.querySelector(`#trimContainer`).childNodes)
-
-        if(!node.querySelector(`#trimOptions`).classList.contains(`d-none`)) node.querySelector(`#trimContainer`).childNodes.forEach(n => {
-            if(n && n.id && n.value && n.max && n.value != (n.id == `trimTo` ? n.max : n.min) && !ignore.find(o => o == n.id)) convertInfo[n.id] = util.time(Number(n.value), null, {allowZero: true, allowMS: true}).timestamp;
-        });
-    };
+        Object.assign(convertInfo, trimValues);
+    } else if(!getConvertOnly && Object.keys(trimValues).length > 0) {
+        convert = true;
+        convertInfo = Object.assign({
+            ext: null,
+            forceSoftware: true,
+            additionalOutputArgs: [`-c`, `copy`],
+        }, trimValues);
+    }
 
     console.log(`convert? ${convert}`, convertInfo);
 

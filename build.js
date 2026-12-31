@@ -88,7 +88,12 @@ const config = Object.assign({
         "checks/*.js"
     ],
     extraMetadata: {},
-}, fs.readdirSync(`./build/targets/`).map(s => require(`./build/targets/${s}`)).reduce((a, b) => Object.assign(a, b), {}));
+}, (() => {
+    const targetsDir = require(`path`).join(__dirname, `build`, `targets`);
+    return fs.existsSync(targetsDir)
+        ? fs.readdirSync(targetsDir).map(s => require(require(`path`).join(targetsDir, s))).reduce((a, b) => Object.assign(a, b), {})
+        : {};
+})());
 
 console.log(config);
 

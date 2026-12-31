@@ -138,6 +138,12 @@ const setupConvertDownload = (node, info, colorScheme) => {
 
         appendTo.appendChild(ffmpegOptions);
 
+        const trimSection = node.querySelector(`#trimSection`);
+        if(trimSection) {
+            trimSection.remove();
+            appendTo.appendChild(trimSection);
+        }
+
         confirmDownloadBtn.style.width = `100%`
         confirmDownloadBtn.innerHTML = confirmDownloadBtn.innerHTML.replace(`Download`, `Convert`)
         confirmDownloadBtn.querySelector(`#icon`).replaceWith(node.querySelector(`#saveOptions`).querySelector(`#convertDownload`).querySelector(`#icon`))
@@ -183,7 +189,11 @@ const setupConvertDownload = (node, info, colorScheme) => {
                         console.log(`reset`, info.selectedConversion)
 
                         if(!previousSelectedConversion || info.selectedConversion.noEdit != previousSelectedConversion.noEdit) {
-                            resetTrim(info.selectedConversion.noEdit ? true : false);
+                            if(typeof node._resetTrim === `function`) {
+                                node._resetTrim(info.selectedConversion.noEdit ? true : false);
+                            } else {
+                                initTrimOptions(node, info, { hide: info.selectedConversion.noEdit ? true : false, preserveExisting: true });
+                            }
                         }
 
                         anime.remove(btn);
@@ -394,117 +404,9 @@ const setupConvertDownload = (node, info, colorScheme) => {
 
     console.log(`default option: ${defaultOption} -- parsed: ${usableOption}`)
 
-    const resetTrim = (hide) => {
-        const params = {
-            noEntries: (typeof info.entry_number == `number` ? true : (info.entries ? false : true)),
-            duration: info.duration ? true : false,
-            durationTimestamp: info.duration ? info.duration.timestamp != `--:--` : false,
-        }, timeOpts = {
-            allowZero: true,
-            allowMS: true,
-        }
-
-        const showOptions = (Object.values(params).filter(o => o).length == Object.keys(params).length) ? true : false;
-
-        console.log(`resetTrim; showing: ${showOptions}; hide: ${hide};`, params, info)
-
-        if(showOptions) {
-            const trimFrom = node.querySelector(`#trimFrom`), trimFromInput = node.querySelector(`#trimFromInput`);
-            const trimTo = node.querySelector(`#trimTo`), trimToInput = node.querySelector(`#trimToInput`);
-
-            const modifyInput = (range, input, source, value, animate) => {
-                const setRange = (val) => {
-                    if(range && animate) {
-                        anime({
-                            targets: range,
-                            value: val,
-                            duration: 250,
-                            easing: `easeOutExpo`,
-                        })
-                    } else if(range) {
-                        range.value = val;
-                    }
-                }
-
-                const useValue = typeof value == `string` && Number(value) && !value.includes(`:`) ? `00:${value}` : value;
-    
-                let time = util.time(useValue, null, timeOpts);
-
-                if(time.units.ms > info.duration.units.ms) {
-                    time = util.time(info.duration.units.ms, null, timeOpts);
-                } else if(time.units.ms < 0) {
-                    time = util.time(0, null, timeOpts);
-                }
-    
-                if(source == `from` && time.units.ms > Number(trimTo.value)) {
-                    setRange(trimTo.value);
-                    if(input) input.value = util.time(Number(trimTo.value), null, timeOpts).timestamp;
-                } else if(source == `to` && (time.units.ms) < Number(trimFrom.value)) {
-                    if(range) setRange(trimFrom.value);
-                    if(input) input.value = util.time(Number(trimFrom.value), null, timeOpts).timestamp;
-                } else {
-                    if(range) setRange(time.units.ms);
-                    if(input) input.value = time.timestamp;
-                }
-            };
-
-            if(!trimFrom.hasAttribute(`resizedWidth`)) {
-                trimFrom.setAttribute(`resizedWidth`, `true`)
-
-                const parentStyle = window.getComputedStyle(node);
-        
-                console.log(formatCardBounds, formatCardComputed);
-    
-                const subtract = {
-                    paddingLeft: parseInt(parentStyle.paddingLeft || formatCardComputed.paddingLeft || innerFormatCardStyle.paddingLeft || node.style.paddingLeft || 0),
-                    paddingRight: parseInt(parentStyle.paddingRight || formatCardComputed.paddingRight || innerFormatCardStyle.paddingRight || node.style.paddingRight || 0),
-                }
-        
-                const targetWidth = parseInt(formatCardBounds.width) - Object.values(subtract).reduce((a,b) => a+b, 0) + `px`;
-        
-                console.log(`targetWidth`, targetWidth, `bounds width`, formatCardBounds.width, `subtract`, subtract, `node id`, node.id)
-        
-                trimFrom.style.width = targetWidth;
-                trimTo.style.width = targetWidth;
-                node.querySelector(`#trimContainer`).style.width = targetWidth;
-            }
-
-            trimFrom.oninput = () => modifyInput(trimFrom, trimFromInput, `from`, Number(trimFrom.value));
-            trimTo.oninput = () => modifyInput(trimTo, trimToInput, `to`, Number(trimTo.value));
-    
-            trimFromInput.oninput = () => modifyInput(trimFrom, null, `from`, trimFromInput.value, true);
-            trimToInput.oninput = () => modifyInput(trimTo, null, `to`, trimToInput.value, true);
-            trimFromInput.onblur = () => modifyInput(trimFrom, trimFromInput, `from`, trimFromInput.value, true);
-            trimToInput.onblur = () => modifyInput(trimTo, trimToInput, `to`, trimToInput.value, true);
-    
-            trimFrom.max = (info.duration.units.ms);
-            modifyInput(trimFrom, trimFromInput, `from`, 0, true);
-    
-            trimTo.max = (info.duration.units.ms);
-            modifyInput(trimTo, trimToInput, `to`, Number(info.duration.units.ms), true);
-    
-            info.trim = {};
-
-            if(hide) {
-                if(node.querySelector(`#trimOptions`).style.opacity != `0.5`) node.querySelector(`#trimOptions`).style.opacity = `0.5`;
-                if(node.querySelector(`#trimOptions`).style.pointerEvents != `none`) node.querySelector(`#trimOptions`).style.pointerEvents = `none`;
-                trimFrom.disabled = true;
-                trimTo.disabled = true;
-            } else {
-                if(node.querySelector(`#trimOptions`).style.opacity == `0.5`) node.querySelector(`#trimOptions`).style.opacity = `1`;
-                if(node.querySelector(`#trimOptions`).style.pointerEvents == `none`) node.querySelector(`#trimOptions`).style.pointerEvents = ``;
-                trimFrom.disabled = false;
-                trimTo.disabled = false;
-            }
-        } else {
-            if(!node.querySelector(`#trimOptions`).classList.contains(`d-none`)) node.querySelector(`#trimOptions`).classList.add(`d-none`);
-            if(!node.querySelector(`#trimText`).classList.contains(`d-none`)) node.querySelector(`#trimText`).classList.add(`d-none`);
-        }
-    };
-
     setPreset(usableOption ? ffmpegOptions.querySelector(`#${usableOption}`) || null : null, true); // set default preset
 
-    resetTrim(false)
+    initTrimOptions(node, info, { hide: false, preserveExisting: true });
 
     const textboxes = ffmpegOptions.querySelectorAll(`input[type="text"]`);
 
@@ -556,6 +458,126 @@ const setupDisabledButtonWithReason = (m, title, message) => {
     }
 }
 
+const initTrimOptions = (node, info, { hide = false, preserveExisting = false } = {}) => {
+    const trimSection = node.querySelector(`#trimSection`);
+    const trimOptions = node.querySelector(`#trimOptions`);
+    const trimText = node.querySelector(`#trimText`);
+    const trimRangeBadge = node.querySelector(`#trimRangeBadge`);
+    const trimResetBtn = node.querySelector(`#trimResetBtn`);
+    const trimFrom = node.querySelector(`#trimFrom`);
+    const trimTo = node.querySelector(`#trimTo`);
+    const trimFromInput = node.querySelector(`#trimFromInput`);
+    const trimToInput = node.querySelector(`#trimToInput`);
+
+    if(!trimOptions || !trimFrom || !trimTo || !trimFromInput || !trimToInput) return;
+
+    const totalMs = info && info.duration && info.duration.units ? Number(info.duration.units.ms) : 0;
+    const params = {
+        noEntries: (typeof info.entry_number == `number` ? true : (info.entries ? false : true)),
+        duration: totalMs > 0,
+        durationTimestamp: info && info.duration ? info.duration.timestamp != `--:--` : false,
+    };
+    const timeOpts = { allowZero: true, allowMS: true };
+    const showOptions = Object.values(params).every(Boolean);
+
+    if(!showOptions) {
+        if(trimSection) {
+            trimSection.classList.add(`d-none`);
+            trimSection.classList.remove(`d-flex`);
+        }
+        trimOptions.classList.add(`d-none`);
+        if(trimText) trimText.classList.add(`d-none`);
+        return;
+    }
+
+    if(trimSection) {
+        trimSection.classList.remove(`d-none`);
+        trimSection.classList.add(`d-flex`);
+    }
+    trimOptions.classList.remove(`d-none`);
+    if(trimText) {
+        trimText.classList.remove(`d-none`);
+        const isVideo = Boolean(info.video && !info.audio);
+        const isAudio = Boolean(info.audio && !info.video);
+        trimText.textContent = isVideo ? `Trim Video` : (isAudio ? `Trim Audio` : `Trim Media`);
+    }
+
+    const updateTrimSummary = () => {
+        const fromVal = Math.max(0, Math.min(Number(trimFrom.value) || 0, totalMs));
+        const toVal = Math.max(fromVal, Math.min(Number(trimTo.value) || 0, totalMs));
+        const trimmed = fromVal > 0 || toVal < totalMs;
+        if(trimRangeBadge) {
+            const fromStr = util.time(fromVal, null, { allowZero: true }).timestamp;
+            const toStr = util.time(toVal, null, { allowZero: true }).timestamp;
+            const durStr = util.time(Math.max(0, toVal - fromVal), null, { allowZero: true }).timestamp;
+            trimRangeBadge.textContent = `${fromStr} → ${toStr} (${durStr})`;
+        }
+        if(trimResetBtn) trimResetBtn.classList.toggle(`d-none`, !trimmed);
+        if(trimSection) trimSection.classList.toggle(`is-trimmed`, trimmed);
+    };
+
+    const modifyInput = (range, input, source, value) => {
+        const useValue = typeof value == `string` && Number(value) && !value.includes(`:`) ? `00:${value}` : value;
+        let parsed = util.time(useValue, null, timeOpts);
+
+        if(parsed.units.ms > totalMs) parsed = util.time(totalMs, null, timeOpts);
+        else if(parsed.units.ms < 0) parsed = util.time(0, null, timeOpts);
+
+        if(source == `from` && parsed.units.ms > Number(trimTo.value)) {
+            if(range) range.value = trimTo.value;
+            if(input) input.value = util.time(Number(trimTo.value), null, timeOpts).timestamp;
+        } else if(source == `to` && parsed.units.ms < Number(trimFrom.value)) {
+            if(range) range.value = trimFrom.value;
+            if(input) input.value = util.time(Number(trimFrom.value), null, timeOpts).timestamp;
+        } else {
+            if(range) range.value = parsed.units.ms;
+            if(input) input.value = parsed.timestamp;
+        }
+        updateTrimSummary();
+    };
+
+    const keepRange = preserveExisting && trimFrom.dataset.sabTrimInit === `true`;
+    const prevFrom = keepRange ? Number(trimFrom.value) || 0 : 0;
+    const prevTo = keepRange ? (Number(trimTo.value) || totalMs) : totalMs;
+
+    trimFrom.max = `${totalMs}`;
+    trimTo.max = `${totalMs}`;
+    trimTo.value = `${Math.max(0, Math.min(prevTo, totalMs))}`;
+    trimFrom.value = `${Math.max(0, Math.min(prevFrom, Number(trimTo.value)))}`;
+    trimFromInput.value = util.time(Number(trimFrom.value), null, timeOpts).timestamp;
+    trimToInput.value = util.time(Number(trimTo.value), null, timeOpts).timestamp;
+    trimFrom.dataset.sabTrimInit = `true`;
+
+    trimFrom.oninput = () => modifyInput(trimFrom, trimFromInput, `from`, Number(trimFrom.value));
+    trimTo.oninput = () => modifyInput(trimTo, trimToInput, `to`, Number(trimTo.value));
+    trimFromInput.oninput = () => modifyInput(trimFrom, null, `from`, trimFromInput.value);
+    trimToInput.oninput = () => modifyInput(trimTo, null, `to`, trimToInput.value);
+    trimFromInput.onblur = () => modifyInput(trimFrom, trimFromInput, `from`, trimFromInput.value);
+    trimToInput.onblur = () => modifyInput(trimTo, trimToInput, `to`, trimToInput.value);
+
+    if(trimResetBtn) {
+        trimResetBtn.onclick = () => {
+            trimFrom.value = `0`;
+            trimTo.value = `${totalMs}`;
+            trimFromInput.value = util.time(0, null, timeOpts).timestamp;
+            trimToInput.value = util.time(totalMs, null, timeOpts).timestamp;
+            updateTrimSummary();
+        };
+    }
+
+    info.trim = info.trim || {};
+    trimOptions.style.opacity = hide ? `0.5` : `1`;
+    trimOptions.style.pointerEvents = hide ? `none` : ``;
+    trimFrom.disabled = Boolean(hide);
+    trimTo.disabled = Boolean(hide);
+    trimFromInput.disabled = Boolean(hide);
+    trimToInput.disabled = Boolean(hide);
+    if(trimResetBtn) trimResetBtn.disabled = Boolean(hide);
+
+    node._resetTrim = (nextHide) => initTrimOptions(node, info, { hide: nextHide, preserveExisting: true });
+    updateTrimSummary();
+};
+
 const conversionOptions = (node, info, colorScheme) => {
     //node.querySelector(`#saveLocation`).placeholder = `${config && config.saveLocation ? config.saveLocation : `{default save location}`}`;
     //node.querySelector(`#saveLocation`).value = `${config && config.saveLocation ? config.saveLocation : ``}`;
@@ -575,6 +597,7 @@ const conversionOptions = (node, info, colorScheme) => {
     const metaButtons = node.querySelector(`#metadataOptions`).querySelectorAll(`.btn`);
     
     if(hasFFmpeg) {
+        initTrimOptions(node, info, { hide: false, preserveExisting: false });
         if(info._platform == `file`) {
             setupConvertDownload(node, info, colorScheme);
         } else if(node.querySelector(`#convertDownload`)) node.querySelector(`#convertDownload`).onclick = () => {
@@ -737,6 +760,11 @@ const conversionOptions = (node, info, colorScheme) => {
             }
         }
     } else {
+        const trimSection = node.querySelector(`#trimSection`);
+        if(trimSection) {
+            trimSection.classList.add(`d-none`);
+            trimSection.classList.remove(`d-flex`);
+        }
         metaButtons.forEach(m => {
             if(m.id == `opt-saveMusicData` && !auth.spotify) {
                 m.setAttribute(`value`, `false`);

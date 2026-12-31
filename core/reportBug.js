@@ -4,6 +4,7 @@ const path = require(`path`);
 const { shell } = require(`electron`);
 
 const REPO_ISSUES_URL = `https://github.com/Sablinova/SabYTDL/issues/new`;
+const DEFAULT_BUG_REPORT_ENDPOINT = `https://sabytdl-bug-reports.sablinova.workers.dev`;
 
 const scrubSensitive = (input) => {
     let text = `${input || ``}`;
@@ -99,7 +100,7 @@ const getEndpoint = () => {
     if(conf && typeof conf.bugReportEndpoint === `string` && conf.bugReportEndpoint.trim()) {
         return conf.bugReportEndpoint.trim();
     }
-    return ``;
+    return DEFAULT_BUG_REPORT_ENDPOINT;
 };
 
 const submitBugReport = async (payload = {}) => {

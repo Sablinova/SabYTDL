@@ -680,12 +680,15 @@ const ytdlpObj = {
                 console.log(`fetching music data for id ${id}`)
                 ytdlpObj.platform.spotify.musicdata(id).then(data => {
                     console.log(`music info for ${id}`, data);
-    
-                    const o = {
-                        [`TKEY`]: enums.musicKey[data.key],
-                        [`TBPM`]: data.tempo,
-                    };
-    
+
+                    if(!data || typeof data !== `object`) return res(null);
+
+                    const o = {};
+                    if(data.key !== undefined && data.key !== null && enums.musicKey[data.key] !== undefined) o[`TKEY`] = enums.musicKey[data.key];
+                    if(data.tempo !== undefined && data.tempo !== null) o[`TBPM`] = data.tempo;
+
+                    if(Object.keys(o).length === 0) return res(null);
+
                     console.log(`processed:`, o)
                     res(o);
                 }).catch(e => {
@@ -709,6 +712,7 @@ const ytdlpObj = {
             } else {
                 url = await new Promise(res => {
                     ytdlpObj.findEquivalent(d, true, `platform.spotify.search`).then(equiv => {
+                        if(!equiv || !equiv.url) return res(null);
                         console.log(`spotify search equivalent for ${d.title} by ${d.artist}: ${equiv.title} by ${equiv.artist} (${equiv.url})`);
                         res(equiv.url);
                     }).catch(e => {
@@ -1491,8 +1495,9 @@ const ytdlpObj = {
                 useFormat = ytdlpObj.getFormat({info, format: `bv`, ext, depth});
 
                 if(useFormat) {
-                    useFormat.audioFormat = ytdlpObj.getFormat({info, format: `ba`, depth});
-                    if(useFormat.audioFormat.format_id == useFormat.format_id) useFormat.audioFormat = undefined;
+                    useFormat = Object.assign({}, useFormat);
+                    const audioFmt = ytdlpObj.getFormat({info, format: `ba`, depth});
+                    useFormat.audioFormat = audioFmt && audioFmt.format_id != useFormat.format_id ? audioFmt : undefined;
                 } else {
                     useFormat = ytdlpObj.getFormat({info, format: `ba`, depth});
                 }
@@ -1519,6 +1524,18 @@ const ytdlpObj = {
                 if(!useFormat) useFormat = useFormatsArr.filter(f => f.video && !f.audio)[depth]
                 if(!useFormat) useFormat = useFormatsArr[depth]
                 if(!useFormat) useFormat = useFormatsArr.at(-1)
+            } else if(typeof format == `string` && format.includes(`+`)) {
+                const videoId = format.split(`/`)[0].split(`+`)[0].trim();
+                const baseVideo = useFormatsArr.find(f => f.format_id == videoId);
+                if(baseVideo) {
+                    useFormat = Object.assign({}, baseVideo);
+                    if(!useFormat.audio) {
+                        const extMatch = /ba\[ext=([a-z0-9]+)\]/i.exec(format);
+                        const wantExt = extMatch ? extMatch[1] : null;
+                        const audioFmt = (wantExt ? ytdlpObj.getFormat({info, format: `ba`, ext: wantExt, depth}) : null) || ytdlpObj.getFormat({info, format: `ba`, depth});
+                        if(audioFmt && audioFmt.format_id != useFormat.format_id) useFormat.audioFormat = audioFmt;
+                    }
+                }
             } else useFormat = useFormatsArr.find(f => f.format_id == format) || useFormatsArr.filter(o => typeof o.quality == `number`).sort((a,b) => a.quality - b.quality)[depth] || useFormatsArr[depth] || useFormatsArr.at(-1);
         };
 
@@ -1690,17 +1707,15 @@ const ytdlpObj = {
 
             let additionalTags = false;
 
-            if(addMetadata['opt-saveMusicData']) additionalTags = new Promise(async (res, rej) => {
-                try {
-                    const additional = await ytdlpObj.getMusicData(info);
-                    const entries = Object.entries(additional);
-                    console.log(`additional tags:`, entries);
-                    return res(entries.map(o => [o[0], o[1]]));
-                } catch(e) {
-                    console.error(`failed getting additional music data (key / bpm): ${e}`);
-                    rej(`${e}`);
-                }
-            })
+            if(addMetadata['opt-saveMusicData']) additionalTags = ytdlpObj.getMusicData(info).then(additional => {
+                if(!additional || typeof additional !== `object`) return [];
+                const entries = Object.entries(additional).filter(([, v]) => v !== undefined && v !== null && v !== ``);
+                console.log(`additional tags:`, entries);
+                return entries.map(o => [o[0], o[1]]);
+            }).catch(e => {
+                console.warn(`failed getting additional music data (key / bpm): ${e}`);
+                return { __failed: `${e}` };
+            });
 
             const originalFormat = format;
 
@@ -1917,8 +1932,12 @@ const ytdlpObj = {
                                     if(additionalTags) try {
                                         setProgress(`tags`, {progressNum: 15, status: `Retrieving additional music data...`});
                                         const additional = await additionalTags;
-                                        console.log(`additional tags:`, additional)
-                                        for(const entry of additional) tags.push([entry[0], entry[1]]);
+                                        if(Array.isArray(additional)) {
+                                            console.log(`additional tags:`, additional)
+                                            for(const entry of additional) tags.push([entry[0], entry[1]]);
+                                        } else if(additional && additional.__failed) {
+                                            skipped[`additional music data tag`] = additional.__failed;
+                                        }
                                     } catch(e) {
                                         console.error(`failed getting additional music data (key / bpm): ${e}`);
                                         skipped[`additional music data tag`] = `${e}`;
@@ -2988,6 +3007,8 @@ const ytdlpObj = {
 
                     console.log(`attemptArgs`, attemptArgs);
 
+                    let sawHttp403 = false;
+
                     for(const i in attemptArgs) {
                         const { string, hardware, decoder, encoder, namefromlog, args, useOutputArgs } = attemptArgs[i];
 
@@ -3007,9 +3028,19 @@ const ytdlpObj = {
                                 msg: `${e}`
                             });
 
+                            if(/http error 403|403\s*forbidden|server returned 403/i.test(`${e}`)) {
+                                console.warn(`FFmpeg hit HTTP 403 -- skipping remaining encoder retries`);
+                                sawHttp403 = true;
+                                break;
+                            }
+
                             console.log(`FFmpeg failed converting -- ${e}; trying again...`)
                         }
                     };
+
+                    if(sawHttp403) {
+                        return fallback(`HTTP error 403 Forbidden (stream URL rejected by server).`);
+                    }
 
                     let quickResolve = ``;
 
@@ -3320,6 +3351,8 @@ const ytdlpObj = {
                 try {
                     await fetchFullInfo(`Getting original format (streaming with FFmpeg)...`);
     
+                    const isHttp403 = (err) => /http error 403|403\s*forbidden|server returned 403/i.test(`${err || ``}`);
+
                     for(var attempt = 0; attempt < Math.min(5, info.formats ? info.formats.length : 0); attempt++) {
                         thisFormat = getFormat({info, format: originalFormat, ext, depth: attempt}) || originalFormatObj;
         
@@ -3332,6 +3365,8 @@ const ytdlpObj = {
                         if(proxy) inputArgs.push(`-http_proxy`, proxy);
 
                         console.log(`streaming${convertExists ? ` AND converting` : ``} with ffmpeg`);
+
+                        let abortFFmpeg = false;
         
                         if(thisFormat && thisFormat.url && thisFormat.audioFormat && typeof thisFormat.audioFormat == `object` && thisFormat.audioFormat.url && thisFormat.audioFormat.url != thisFormat.url) {
                             if(!convertExists) {
@@ -3346,6 +3381,10 @@ const ytdlpObj = {
                                 const r = await runThroughFFmpeg(0, inputArgs, [`-map`, `0:v`, `-map`, `1:a`], [Object.assign({}, thisFormat, {abr: null, asr: null}), Object.assign({}, thisFormat.audioFormat, {resolution: null, fps: null})], true, `video and audio stream conversion`);
                                 return res(r);
                             } catch(e) {
+                                if(isHttp403(e)) {
+                                    console.warn(`ffmpeg stream hit HTTP 403; falling back to yt-dlp immediately.`);
+                                    break;
+                                }
                                 if(!convertExists && thisFormat.video == true) {
                                     convert = {
                                         ext: thisFormat.ext || ytdlpSaveExt,
@@ -3358,6 +3397,10 @@ const ytdlpObj = {
                                         return res(r);
                                     } catch(e) {
                                         console.error(`failed ffmpeg attempt ${Number(attempt)+1}: ${e}`)
+                                        if(isHttp403(e)) {
+                                            console.warn(`ffmpeg stream hit HTTP 403; falling back to yt-dlp immediately.`);
+                                            abortFFmpeg = true;
+                                        }
                                     }
                                 } else console.error(`failed ffmpeg attempt ${Number(attempt)+1}: ${e}`)
                             }
@@ -3384,10 +3427,16 @@ const ytdlpObj = {
                                 return res(r);
                             } catch(e) {
                                 console.error(`failed ffmpeg attempt ${Number(attempt)+1}: ${e}`)
+                                if(isHttp403(e)) {
+                                    console.warn(`ffmpeg stream hit HTTP 403; falling back to yt-dlp immediately.`);
+                                    abortFFmpeg = true;
+                                }
                             }
                         } else {
                             console.log(`failed to fetch format`, thisFormat, info)
                         }
+
+                        if(abortFFmpeg) break;
                     };
     
                     return runYtdlp();

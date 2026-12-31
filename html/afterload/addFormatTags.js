@@ -139,7 +139,7 @@ const pickRecommendedFormats = (formats) => {
             usedIndices.add(bestIdx);
             recMap.set(bestIdx, {
                 label: tier.label,
-                convertHint: f.audio ? (f.ext === `mp4` ? `Ready · MP4` : `Convert → MP4`) : `Convert → MP4`,
+                convertHint: f.audio ? (f.ext === `mp4` ? `Ready · MP4` : `Convert → MP4`) : `Auto Audio · MP4`,
                 targetExt: `mp4`,
                 order: order++,
             });
