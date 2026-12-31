@@ -109,8 +109,40 @@ module.exports = {
                     currentStep++;
                     updateStatus(`Starting bridge process; this may take a bit (${currentStep}/${steps})...`)
 
+                    const bridgeEnv = { ...process.env };
+
+                    if(process.platform !== `win32`) {
+                        const fsSync = require(`fs`);
+                        const certFiles = [
+                            `/etc/ssl/certs/ca-certificates.crt`,
+                            `/etc/pki/tls/certs/ca-bundle.crt`,
+                            `/etc/ssl/ca-bundle.pem`,
+                            `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`,
+                            `/etc/ssl/cert.pem`,
+                        ];
+                        if(!bridgeEnv.SSL_CERT_FILE || !fsSync.existsSync(bridgeEnv.SSL_CERT_FILE)) {
+                            const foundCert = certFiles.find(p => fsSync.existsSync(p));
+                            if(foundCert) {
+                                bridgeEnv.SSL_CERT_FILE = foundCert;
+                                console.log(`using SSL_CERT_FILE=${foundCert}`);
+                            }
+                        }
+
+                        const certDirs = [
+                            `/etc/ssl/certs`,
+                            `/etc/pki/tls/certs`,
+                        ];
+                        if(!bridgeEnv.SSL_CERT_DIR || !fsSync.existsSync(bridgeEnv.SSL_CERT_DIR)) {
+                            const foundDir = certDirs.find(p => fsSync.existsSync(p));
+                            if(foundDir) {
+                                bridgeEnv.SSL_CERT_DIR = foundDir;
+                            }
+                        }
+                    }
+
                     module.exports.bridgeProc = child_process.execFile(bridgepath, {
                         maxBuffer: 1024 * 1024 * 1024, // 1GB
+                        env: bridgeEnv,
                     });
         
                     let resolved = false;

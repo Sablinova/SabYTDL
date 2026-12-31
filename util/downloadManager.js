@@ -71,13 +71,15 @@ sessions = {
                 return newObj;
             };
 
-            let ws = { send: (sendData) => id == `default` && global.window ? global.window.webContents.send(`queueUpdate`, sendData) : null };
+            const hasLiveWindow = () => Boolean(global.window && !global.window.isDestroyed() && global.window.webContents && !global.window.webContents.isDestroyed());
+
+            let ws = { send: (sendData) => id == `default` && hasLiveWindow() ? global.window.webContents.send(`queueUpdate`, sendData) : null };
 
             let downloadStatusWs = {
                 send: (content) => {
                     if(id != `default`) return;
 
-                    if(!global.window) return;
+                    if(!hasLiveWindow()) return;
 
                     if(typeof content == `object`) content = JSON.stringify(content);
 
@@ -143,7 +145,7 @@ sessions = {
 
                 if(value != lastProgress) {
                     lastProgress = value;
-                    if(global.window) {
+                    if(hasLiveWindow()) {
                         global.window.setProgressBar(value);
                         global.window.webContents.send(`queueProgress`, value*100);
                     }
@@ -271,6 +273,7 @@ sessions = {
                             addTimeout = Date.now() + delay + sessions[id].config.staggerDelay;
                             console.log(`[${next.id}] delay:`, delay, `addTimeout:`, addTimeout)
                             setTimeout(() => {
+                                if(global.quitting) return;
                                 console.log(`[${next.id}] starting...`)
                                 next.start();
                             }, delay);
@@ -577,11 +580,11 @@ sessions = {
             }
 
             const updateStatus = (status) => {
-                if(global.window) global.window.webContents.send(`formatStatusUpdate`, status);
+                if(hasLiveWindow()) global.window.webContents.send(`formatStatusUpdate`, status);
             }
 
             const updateStatusPercent = (status) => {
-                if(global.window) global.window.webContents.send(`formatStatusPercent`, status);
+                if(hasLiveWindow()) global.window.webContents.send(`formatStatusPercent`, status);
             }
 
             const setStatusWS = (ws) => {

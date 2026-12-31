@@ -767,6 +767,16 @@ const ytdlpObj = {
         proc.on(`close`, code => {
             console.log(`search closed with code ${code}`)
 
+            if(!data.trim()) {
+                console.error(`search closed with code ${code} and no output`);
+                if(!ignoreStderr && !global.quitting) sendNotification({
+                    type: `error`,
+                    headingText: `Error getting media info`,
+                    bodyText: `There was an issue retrieving the info. Please try again.`
+                })
+                return res(null);
+            }
+
             try {
                 const d = Object.assign(JSON.parse(data), { _request_url: query });
 
@@ -775,7 +785,7 @@ const ytdlpObj = {
                 } else ytdlpObj.verifyPlaylist(d, { disableFlatPlaylist: false, extraArguments, forceRun: forceVerify, ignoreStderr }).then(res);
             } catch(e) {
                 console.error(`${e}`)
-                if(!ignoreStderr) sendNotification({
+                if(!ignoreStderr && !global.quitting) sendNotification({
                     type: `error`,
                     headingText: `Error getting media info`,
                     bodyText: `There was an issue retrieving the info. Please try again.`
@@ -1138,7 +1148,17 @@ const ytdlpObj = {
     
             proc.on(`close`, code => {
                 console.log(`listFormats closed with code ${code} (${query})`)
-    
+
+                if(!data.trim()) {
+                    console.error(`listFormats closed with code ${code} and no output (${query})`);
+                    if(!ignoreStderr && !global.quitting) sendNotification({
+                        type: `error`,
+                        headingText: `Error getting media info`,
+                        bodyText: `There was an issue retrieving the info. Please try again.`
+                    })
+                    return res(null);
+                }
+
                 try {
                     const d = Object.assign(JSON.parse(data), attachInfo, { _request_url: query });
 
@@ -1150,7 +1170,7 @@ const ytdlpObj = {
                     //console.log(d)
                 } catch(e) {
                     console.error(`${e}`)
-                    if(!ignoreStderr) sendNotification({
+                    if(!ignoreStderr && !global.quitting) sendNotification({
                         type: `error`,
                         headingText: `Error getting media info`,
                         bodyText: `There was an issue retrieving the info. Please try again.`
@@ -3539,7 +3559,18 @@ for (const platform of platforms) {
 
                         if(!parsed.entries) {
                             ytdlpObj.findEquivalent(parsed, ignoreStderr).then(equivalent => {
+                                if(!equivalent || equivalent._needs_original || !equivalent.url || authentication.check(equivalent.url) == platform.name) {
+                                    console.error(`failed to find ${platform.name} equivalent for "${parsed.title || parsed.url}" (no matching result)`);
+                                    if(!ignoreStderr && !global.quitting) sendNotification({
+                                        type: `error`,
+                                        headingText: `Error finding matching track`,
+                                        bodyText: `Could not find a matching stream on YouTube for "${parsed.title || parsed.url}". Please try again.`
+                                    });
+                                    return res(null);
+                                }
+
                                 ytdlpObj.verifyPlaylist(Object.assign({}, parsed, equivalent, {fullInfo: false}), { forceRun: true, ignoreStderr }).then(o => {
+                                    if(!o) return res(null);
                                     // res(Object.assign(parsed, { formats: o.formats, }));
                                     res(ytdlpObj.mergeInfo(parsed, o));
                                 }).catch(rej);
