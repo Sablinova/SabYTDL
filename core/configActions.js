@@ -5,20 +5,16 @@ module.exports = (config) => ({
     saveLocation: {
         name: `Choose Save Location`,
         func: () => new Promise(async res => {
-            const { dialog } = require(`electron`);
-
-            dialog.showOpenDialog(global.window, {
+            const { pickDirectory } = require(`../util/nativePicker`);
+            const picked = await pickDirectory({
                 title: `Choose Save Location`,
-                properties: [`openDirectory`]
-            }).then(result => {
-                if(result.filePaths[0]) {
-                    require(`../getConfig`)({ saveLocation: result.filePaths[0] }).then(res);
-                } else {
-                    res(null)
-                }
-            }).catch(e => {
+                defaultPath: config && config.saveLocation ? config.saveLocation : undefined,
+            });
+            if(picked) {
+                require(`../getConfig`)({ saveLocation: picked }).then(res);
+            } else {
                 res(null);
-            })
+            }
         })
     },
     hardwareAcceleratedConversion: {

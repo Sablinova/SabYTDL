@@ -497,10 +497,17 @@ const ytdlpObj = {
     },
     getSavePath: (info, playlistPath) => {
         const slash = require('os').platform() == `win32` ? `\\` : `/`;
+        const nodePath = require(`path`);
 
         const { saveLocation, downloadFolders } = global.lastConfig;
 
         if(info.url == `*`) return (`*` + slash);
+
+        if(playlistPath && typeof playlistPath === `string` && nodePath.isAbsolute(playlistPath.trim())) {
+            const cleaned = playlistPath.trim().replace(/[\\/]+$/, ``) + slash;
+            console.log(`-- saveTo (custom absolute): ${cleaned}`);
+            return cleaned;
+        }
 
         let useSaveLocation;
 

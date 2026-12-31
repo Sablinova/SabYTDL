@@ -1,18 +1,6 @@
-const { dialog } = require(`electron`);
+const { pickDirectory } = require(`../../../../util/nativePicker`);
 
 module.exports = {
     type: `handle`,
-    func: (_e, opt={}) => new Promise(async res => {
-        dialog.showOpenDialog(global.window, Object.assign({
-            properties: [`openDirectory`]
-        }, opt)).then(result => {
-            if(result && result.filePaths[0]) {
-                res(result.filePaths[0])
-            } else {
-                res(null)
-            }
-        }).catch(e => {
-            res(null);
-        })
-    })
-}
+    func: (_e, opt = {}) => pickDirectory(opt),
+};

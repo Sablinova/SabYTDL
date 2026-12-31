@@ -578,10 +578,63 @@ const initTrimOptions = (node, info, { hide = false, preserveExisting = false } 
     updateTrimSummary();
 };
 
+const initSaveLocationPicker = (node, info) => {
+    const pickBtn = node.querySelector(`#pickSaveLocationBtn`);
+    const resetBtn = node.querySelector(`#resetSaveLocationBtn`);
+    const basedirEl = node.querySelector(`#basedir`);
+    if(!pickBtn || !basedirEl || !window.system || typeof window.system.pickFolder != `function`) return;
+
+    const defaultDir = () => info.saveLocation || (config && config.saveLocation) || `Save Location`;
+
+    const applyCustomDir = (dir) => {
+        if(dir) {
+            node.dataset.customSaveLocation = dir;
+            basedirEl.dataset.customSaveLocation = dir;
+            basedirEl.innerText = dir;
+            basedirEl.title = dir;
+            pickBtn.classList.add(`is-custom`);
+            if(resetBtn) resetBtn.classList.remove(`d-none`);
+        } else {
+            delete node.dataset.customSaveLocation;
+            delete basedirEl.dataset.customSaveLocation;
+            const fallback = defaultDir();
+            basedirEl.innerText = fallback;
+            basedirEl.title = fallback;
+            pickBtn.classList.remove(`is-custom`);
+            if(resetBtn) resetBtn.classList.add(`d-none`);
+        }
+    };
+
+    pickBtn.onclick = async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const current = node.dataset.customSaveLocation || info.saveLocation || (config && config.saveLocation) || undefined;
+        const picked = await window.system.pickFolder({
+            title: `Choose Destination Folder`,
+            defaultPath: current,
+        });
+        if(picked) applyCustomDir(picked);
+    };
+
+    if(resetBtn) {
+        resetBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            applyCustomDir(null);
+        };
+    }
+
+    if(node.dataset.customSaveLocation) applyCustomDir(node.dataset.customSaveLocation);
+    else {
+        basedirEl.innerText = defaultDir();
+        basedirEl.title = defaultDir();
+    }
+};
+
 const conversionOptions = (node, info, colorScheme) => {
     //node.querySelector(`#saveLocation`).placeholder = `${config && config.saveLocation ? config.saveLocation : `{default save location}`}`;
     //node.querySelector(`#saveLocation`).value = `${config && config.saveLocation ? config.saveLocation : ``}`;
-    node.querySelector(`#basedir`).innerText = `${info.saveLocation || (config && config.saveLocation ? config.saveLocation : `Save Location`)}`;
+    initSaveLocationPicker(node, info);
 
     //console.log(`config`, config)
 

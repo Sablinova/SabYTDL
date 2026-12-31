@@ -19,6 +19,77 @@ sessions = {
                 queue: []
             };
 
+            const fs = require(`fs`);
+            const path = require(`path`);
+            const MAX_HISTORY_ENTRIES = 200;
+            const historyFile = (id === `default` && global.configPath)
+                ? path.join(global.configPath, `download-history.json`)
+                : null;
+
+            const serializeCompleteEntry = (entry) => {
+                if(!entry || typeof entry !== `object`) return null;
+                try {
+                    const clean = filteredObj(JSON.parse(JSON.stringify(filterUpdate(entry))));
+                    if(clean) clean.complete = true;
+                    return clean;
+                } catch(e) {
+                    return null;
+                }
+            };
+
+            const saveHistory = () => {
+                if(!historyFile) return;
+                try {
+                    fs.mkdirSync(path.dirname(historyFile), { recursive: true });
+                    const entries = queue.complete
+                        .slice(-MAX_HISTORY_ENTRIES)
+                        .map(serializeCompleteEntry)
+                        .filter(Boolean);
+                    const tmp = `${historyFile}.${process.pid}.tmp`;
+                    fs.writeFileSync(tmp, JSON.stringify(entries, null, 2), `utf8`);
+                    fs.renameSync(tmp, historyFile);
+                } catch(e) {
+                    console.warn(`failed saving download history:`, e.message || e);
+                }
+            };
+
+            const loadHistory = () => {
+                if(!historyFile || !fs.existsSync(historyFile)) return;
+                try {
+                    const raw = JSON.parse(fs.readFileSync(historyFile, `utf8`));
+                    if(!Array.isArray(raw)) return;
+                    for(const entry of raw.slice(-MAX_HISTORY_ENTRIES)) {
+                        if(!entry || typeof entry !== `object` || !entry.id) continue;
+                        entry.complete = true;
+                        entry.status = entry.status && typeof entry.status === `object` ? entry.status : {};
+                        entry.opt = entry.opt && typeof entry.opt === `object` ? entry.opt : {};
+                        entry.deleteFiles = () => {
+                            const target = entry.status && entry.status.destinationFile;
+                            if(target && fs.existsSync(target)) {
+                                try { fs.unlinkSync(target); } catch(e) {}
+                            }
+                        };
+                        entry.queueAgain = () => {
+                            const retryUrl = entry.status && entry.status.url;
+                            if(!retryUrl) return;
+                            const ytdlp = require(`./ytdlp`);
+                            createDownload({
+                                url: retryUrl,
+                                format: entry.status.format || entry.status.formatID || null,
+                                filePath: entry.status.saveLocation || null,
+                                info: entry.opt && entry.opt.info ? entry.opt.info : undefined,
+                            }, () => {}, (opt, upd) => ytdlp.download(opt, upd));
+                        };
+                        queue.complete.push(entry);
+                    }
+                    console.log(`Loaded ${queue.complete.length} download history entries from ${historyFile}`);
+                } catch(e) {
+                    console.warn(`failed loading download history:`, e.message || e);
+                }
+            };
+
+            loadHistory();
+
             const queueEventEmitter = new (require(`events`))();
 
             const filterUpdate = (o) => {
@@ -252,6 +323,7 @@ sessions = {
                 }
 
                 if(queueModified) {
+                    saveHistory();
                     //const conf = require(`../getConfig`)();
                     const conf = global.lastConfig;
 

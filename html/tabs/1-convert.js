@@ -49,6 +49,11 @@ tabs[`Convert`] = {
         input.placeholder = config.saveLocation + `...`;
 
         container.querySelector(`#urlPaste`).remove();
+
+        const convertBulkToolbar = container.querySelector(`#bulkToolbar`);
+        if(convertBulkToolbar) convertBulkToolbar.remove();
+        const convertBulkPanel = container.querySelector(`#bulkPanel`);
+        if(convertBulkPanel) convertBulkPanel.remove();
         
         openFileButton.style.background = `rgb(${colorScheme.light.r}, ${colorScheme.light.g}, ${colorScheme.light.b})`;
         openFolderButton.style.background = `rgb(${colorScheme.light.r}, ${colorScheme.light.g}, ${colorScheme.light.b})`;
@@ -1029,7 +1034,11 @@ tabs[`Convert`] = {
         
         openFileButton.onclick = () => {
             centerURLBox(true);
-            system.pickFile({ title: `Convert File`, properties: [ `openFile`, `multiSelections` ] }).then(files => {
+            system.pickFile({
+                title: `Convert Files`,
+                defaultPath: config && config.saveLocation ? config.saveLocation : undefined,
+                properties: [ `openFile`, `multiSelections` ],
+            }).then(files => {
                 if(files) {
                     console.log(`files:`, files)
                     if(files.length > 1) {
@@ -1053,7 +1062,10 @@ tabs[`Convert`] = {
         
         openFolderButton.onclick = () => {
             centerURLBox(true);
-            system.pickFolder({ title: `Batch Convert` }).then(path => {
+            system.pickFolder({
+                title: `Bulk Convert — Choose Folder`,
+                defaultPath: config && config.saveLocation ? config.saveLocation : undefined,
+            }).then(path => {
                 if(path) {
                     console.log(`path:`, path)
                     input.value = path;

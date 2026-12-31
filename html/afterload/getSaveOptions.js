@@ -75,6 +75,22 @@ const getSaveOptions = (node, info, overrideDownloadObj, {
         addLanguage[m.id] = active
     });
 
+    const subDir = (node.querySelector(`#saveLocation`) ? node.querySelector(`#saveLocation`).value : null) || ``;
+    const basedirEl = node.querySelector(`#basedir`);
+    const customSaveDir = (
+        (basedirEl && basedirEl.dataset && basedirEl.dataset.customSaveLocation)
+        || (node.dataset && node.dataset.customSaveLocation)
+        || ``
+    ).trim();
+    const resolveSelectedFilePath = () => {
+        if(!customSaveDir) return subDir || null;
+        const trimmedSub = `${subDir || ``}`.replace(/^[\\/]+|[\\/]+$/g, ``);
+        if(!trimmedSub) return customSaveDir;
+        const sep = customSaveDir.includes(`\\`) ? `\\` : `/`;
+        return `${customSaveDir.replace(/[\\/]+$/, ``)}${sep}${trimmedSub.replace(/[\\/]+/g, sep)}`;
+    };
+    const resolvedFilePath = resolveSelectedFilePath();
+
     let value = null;
 
     if(info.entries) {
@@ -83,7 +99,7 @@ const getSaveOptions = (node, info, overrideDownloadObj, {
                 url: e.webpage_url || e.url,
                 ext: convert ? null : formatConversionTextbox.value,
                 convert: convert ? convertInfo : null,
-                filePath: (node.querySelector(`#saveLocation`) ? node.querySelector(`#saveLocation`).value : null) || null,
+                filePath: resolvedFilePath,
                 addMetadata,
                 info: Object.assign({}, info, e, { entries: null })
             }, overrideDownloadObj && typeof overrideDownloadObj == `object` ? overrideDownloadObj : {})),
@@ -95,7 +111,7 @@ const getSaveOptions = (node, info, overrideDownloadObj, {
             ext: convert ? null : formatConversionTextbox.value,
             format: info.format_id || (info.formats && info.formats[0] ? info.formats[0].format_id : null),
             convert: convert ? convertInfo : null,
-            filePath: (node.querySelector(`#saveLocation`) ? node.querySelector(`#saveLocation`).value : null) || null,
+            filePath: resolvedFilePath,
             addMetadata,
             addLanguage,
             info: info
