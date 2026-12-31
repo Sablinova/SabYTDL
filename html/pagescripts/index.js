@@ -128,7 +128,7 @@ const getWaveAnims = (tabName) => {
     return {
         fadeIn: () => {
             wavesOpt[tabName] = true;
-            if(selectedTab == tabName && !config.animations.disableWaves) {
+            if(selectedTab == tabName && !(config && config.animations && config.animations.disableWaves)) {
                 console.log(`fading in waves for tab "${tabName}"`)
                 waveAnims.fadeIn();
             } else console.log(`not fading in waves for tab "${tabName}" because it is not selected (current: ${selectedTab})`)
@@ -144,7 +144,7 @@ const getWaveAnims = (tabName) => {
 };
 
 const refreshWaves = () => {
-    if(wavesOpt[selectedTab] && !config.animations.disableWaves) {
+    if(wavesOpt[selectedTab] && !(config && config.animations && config.animations.disableWaves)) {
         waveAnims.fadeIn();
     } else {
         waveAnims.fadeOut();
@@ -484,7 +484,7 @@ getTabs().then(async tabs => {
     setTimeout(() => {
         const tab = selectTab(lastUsedTab);
 
-        if(!config.animations.disableWaves) getWaveAnims(lastUsedTab).fadeIn();
+        if(!(config && config.animations && config.animations.disableWaves)) getWaveAnims(lastUsedTab).fadeIn();
 
         if(searchStr) {
             const { content, processURL } = tab;

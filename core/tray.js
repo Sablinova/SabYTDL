@@ -55,6 +55,11 @@ module.exports = async () => {
         });
 
         a.push({
+            label: `Open SabYTDL`,
+            click: () => require(`./bringToFront`)()
+        });
+
+        a.push({
             label: `${queue.active.length} downloading`,
             enabled: false
         });
@@ -104,6 +109,7 @@ module.exports = async () => {
     createArrayAndApply(require(`../util/downloadManager`).default.queue);
 
     global.tray.on(`click`, require(`./bringToFront`));
+    global.tray.on(`double-click`, require(`./bringToFront`));
 }
 
 module.exports.refresh = createArrayAndApply

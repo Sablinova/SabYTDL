@@ -163,7 +163,13 @@ contextBridge.exposeInMainWorld(`version`, {
     openUpdatePage: () => send(`openUpdatePage`)
 });
 
-let preloadedConfig = localStorage.getItem(`systemConfig`) ? JSON.parse(localStorage.getItem(`systemConfig`)) : null;
+let preloadedConfig = null;
+try {
+    const rawConf = localStorage.getItem(`systemConfig`);
+    if(rawConf) preloadedConfig = JSON.parse(rawConf);
+} catch(e) {
+    preloadedConfig = null;
+}
 
 const configHooks = [
     (conf) => {

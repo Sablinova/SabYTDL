@@ -17,7 +17,7 @@ var parseRules = (rules) => {
 var theme = ({
     from=`auto`
 }={}) => {
-    if(typeof config != `object`) return;
+    if(typeof config != `object` || !config || !config.style) return;
 
     let lightMode = false;
 

@@ -22,6 +22,7 @@ const config = Object.assign({
         artifactName: "${productName}-${platform}-${version}-${arch}-portable.${ext}"
     },
     compression: "normal",
+    electronLanguages: ["en-US"],
     asar: true,
     extraResources: [
         "res/media/hw-accel-test.mp4"

@@ -17,7 +17,7 @@ const fs = require('fs')
 const path = require('path')
 const pfs = require(`../promisifiedFS`)
 
-const preferSystem = platform === `linux`;
+const preferSystem = platform === `linux` || platform === `win`;
 
 const getDownloadedBin = (name) => {
     if(!fs.existsSync(downloadPath)) return null;

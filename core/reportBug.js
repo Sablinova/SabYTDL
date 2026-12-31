@@ -23,8 +23,10 @@ const getLogTail = (maxLines = 35, maxChars = 3000) => {
         const logDir = global.configPath ? path.join(global.configPath, `logs`) : null;
         if(!logDir) return ``;
         const latestLog = path.join(logDir, `latest.log`);
-        if(!fs.existsSync(latestLog)) return ``;
-        const raw = fs.readFileSync(latestLog, `utf8`);
+        const errorLog = path.join(logDir, `errors.log`);
+        const targetLog = fs.existsSync(latestLog) ? latestLog : (fs.existsSync(errorLog) ? errorLog : null);
+        if(!targetLog) return ``;
+        const raw = fs.readFileSync(targetLog, `utf8`);
         const lines = raw.split(/\r?\n/).slice(-maxLines).join(`\n`);
         const scrubbed = scrubSensitive(lines);
         return scrubbed.length > maxChars ? scrubbed.slice(-maxChars) : scrubbed;

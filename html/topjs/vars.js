@@ -54,13 +54,14 @@ if(window == useWindow) {
         
             window.rawAnimeFunc = anime;
         
-            window.rawAnimeFunc._onDocumentVisibility = () => {
+            window.rawAnimeFunc._onDocumentVisibility = (e) => {
                 console.log(`[ignored root] document visibility changed (${e})`)
             }
         }
 
         var disableAnimations = (useConf) => {
-            if((useConf || typeof config == `object` ? config : {}).animations.disableAnimations) {
+            const animSource = (useConf && typeof useConf == `object`) ? useConf : (typeof config == `object` && config ? config : {});
+            if(animSource.animations && animSource.animations.disableAnimations) {
                 console.log(`Disabling animations (crudely)`)
             
                 window.anime = (obj) => {

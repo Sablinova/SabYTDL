@@ -253,6 +253,26 @@ const createPopout = ({
                 
                                 let pendingCloses = [];
                 
+                                const onPopoutKeyDown = (e) => {
+                                    if(e.key === `Escape` && closeable && popoutActive) {
+                                        e.preventDefault();
+                                        closeWindow();
+                                    }
+                                };
+                                const onNavBarClick = (e) => {
+                                    if(!closeable || !popoutActive) return;
+                                    if(e.target.closest(`button, a, input, textarea, select`)) return;
+                                    closeWindow();
+                                };
+                                document.addEventListener(`keydown`, onPopoutKeyDown);
+                                const navBarEl = document.getElementById(`navigationBar`);
+                                if(navBarEl) navBarEl.addEventListener(`click`, onNavBarClick);
+                                try {
+                                    if(h.contentWindow && h.contentWindow.document) {
+                                        h.contentWindow.document.addEventListener(`keydown`, onPopoutKeyDown);
+                                    }
+                                } catch(e) {}
+
                                 closeWindow = (force) => new Promise(res => {
                                     if(typeof force != `boolean`) force = false;
                 
@@ -261,6 +281,13 @@ const createPopout = ({
                                     if(closeable || force) {
                                         popoutActive = false;
                                         frame = null;
+                                        document.removeEventListener(`keydown`, onPopoutKeyDown);
+                                        if(navBarEl) navBarEl.removeEventListener(`click`, onNavBarClick);
+                                        try {
+                                            if(h.contentWindow && h.contentWindow.document) {
+                                                h.contentWindow.document.removeEventListener(`keydown`, onPopoutKeyDown);
+                                            }
+                                        } catch(e) {}
 
                                         if(document.getElementById(`navigationBar`) && document.getElementById(`navigationBar`).style[`-webkit-app-region`] != `drag`) {
                                             document.getElementById(`navigationBar`).style[`-webkit-app-region`] = `drag`;
@@ -401,16 +428,45 @@ const createPopout = ({
 
                         const heading = embedHref[0].toUpperCase() + embedHref.slice(1).split(`.`).slice(0, -1).join(`.`)
 
-                        const headingTxt = document.createElement(`h1`);
-    
-                        headingTxt.style.padding = `24px`;
-                        headingTxt.style.width = `100vw`;
-                        
-                        headingTxt.classList.add(`ez-text`)
+                        const headingRow = h.contentWindow.document.createElement(`div`);
+                        headingRow.style.display = `flex`;
+                        headingRow.style.alignItems = `center`;
+                        headingRow.style.justifyContent = `space-between`;
+                        headingRow.style.padding = `20px 24px 12px`;
+                        headingRow.style.width = `100vw`;
+                        headingRow.style.boxSizing = `border-box`;
 
+                        const headingTxt = h.contentWindow.document.createElement(`h1`);
+                        headingTxt.style.margin = `0px`;
+                        headingTxt.classList.add(`ez-text`);
                         headingTxt.innerText = o.heading || heading;
 
-                        h.contentWindow.document.body.prepend(headingTxt);
+                        const closeBtn = h.contentWindow.document.createElement(`button`);
+                        closeBtn.type = `button`;
+                        closeBtn.setAttribute(`aria-label`, `Close`);
+                        closeBtn.title = `Close (Esc)`;
+                        closeBtn.innerHTML = `&times;`;
+                        closeBtn.style.width = `36px`;
+                        closeBtn.style.height = `36px`;
+                        closeBtn.style.borderRadius = `50%`;
+                        closeBtn.style.border = `1px solid rgba(0, 212, 255, 0.45)`;
+                        closeBtn.style.background = `rgba(255, 255, 255, 0.08)`;
+                        closeBtn.style.color = `#f0f9ff`;
+                        closeBtn.style.fontSize = `22px`;
+                        closeBtn.style.lineHeight = `1`;
+                        closeBtn.style.cursor = `pointer`;
+                        closeBtn.style.display = `flex`;
+                        closeBtn.style.alignItems = `center`;
+                        closeBtn.style.justifyContent = `center`;
+                        closeBtn.style.padding = `0`;
+                        closeBtn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            if(closeable) closeWindow();
+                        };
+
+                        headingRow.appendChild(headingTxt);
+                        headingRow.appendChild(closeBtn);
+                        h.contentWindow.document.body.prepend(headingRow);
 
                         const onclickFunc = e => {
                             const test = (target, depth=0) => {

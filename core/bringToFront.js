@@ -2,7 +2,7 @@ const { app } = require(`electron`)
 
 module.exports = () => {
     if(global.window) {
-        if(global.windowHidden) {
+        if(global.windowHidden || !global.window.isVisible()) {
             global.window.show();
             global.windowHidden = false;
         };
@@ -10,6 +10,7 @@ module.exports = () => {
         if(global.window.isMinimized()) global.window.restore();
             
         global.window.setAlwaysOnTop(true);
+        global.window.focus();
         app.focus();
         global.window.setAlwaysOnTop(false);
     
