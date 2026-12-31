@@ -125,6 +125,7 @@ module.exports = {
 
                 console.log(url);
 
+                let unauthorized = false;
                 fetch(url, { headers: { 'Authorization': `${token_type} ${access_token}` } }).then(async r => {
                     if(r.status == 200) {
                         r.json().then(async resp => {
@@ -135,7 +136,8 @@ module.exports = {
                             res();
                         });
                     } else {
-                        console.error(`spotify returned code ${r.status} (${token_type} ${access_token})`);
+                        console.error(`spotify returned code ${r.status} for ${endpoint}`);
+                        if(r.status === 401 || r.status === 403) unauthorized = true;
                         try {
                             const j = await r.json();
                             console.error(j)
@@ -144,7 +146,10 @@ module.exports = {
                         }
                         res();
                     }
-                })
+                }).catch(e => {
+                    console.error(`spotify request failed: ${e}`);
+                    res();
+                });
             });
 
             if(body) break;
@@ -176,6 +181,7 @@ module.exports = {
             }
         }).then(r => r.json()).then(async r => {
             const parsed = await parseTrack(r, r, { access_token, token_type });
+            if(!parsed || typeof parsed !== `object`) return res(null);
             res(Object.assign(parsed, {
                 extractor: `spotify:search`,
                 extractor_key: `SpotifySearch`,
