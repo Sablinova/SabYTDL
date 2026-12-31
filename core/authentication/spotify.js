@@ -29,7 +29,7 @@ module.exports = {
 
                     if(module.exports.tokenTimeout) clearTimeout(module.exports.tokenTimeout);
 
-                    if(r.body.expires_in) module.exports.tokenTimeout = setTimeout(() => token = null, r.body.expires_in * 1000);
+                    if(token.expires_in) module.exports.tokenTimeout = setTimeout(() => token = null, token.expires_in * 1000);
                 } else return res({ value: null, message: `An unknown error occurred.` });
             }).catch(e => res({ value: null, message: `${e}` }));
         } else res({ value: token, message: null })

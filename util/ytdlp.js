@@ -536,6 +536,7 @@ const ytdlpObj = {
         return saveTo
     },
     parseInfo: (d, full, root=true, rawInfo=d, entry_number, entry_total) => {
+        if(!d || typeof d !== `object`) return null;
         if(!d.title) d.title = d.webpage_url;
         if(!d.title) d.title = d.url;
 
@@ -1164,7 +1165,11 @@ const ytdlpObj = {
                 }
 
                 try {
-                    const d = Object.assign(JSON.parse(data), attachInfo, { _request_url: query });
+                    const parsed = JSON.parse(data);
+                    if(!parsed || typeof parsed !== `object`) {
+                        throw new Error(`Empty or invalid media info response`);
+                    }
+                    const d = Object.assign(parsed, attachInfo, { _request_url: query });
 
                     if(d.entries) d.entries = d.entries.map(o => Object.assign(o, attachInfo));
 
@@ -3637,48 +3642,70 @@ for (const platform of platforms) {
 
     for (const [ name, func ] of Object.entries(platform).filter(o => typeof o[1] == `function`)) {
         ytdlpObj.platform[platform.name][name] = (...args) => new Promise(async (res, rej) => {
-            const ignoreStderr = (args[0] && typeof args[0] == `object` && args[0].ignoreStderr) || false
-            if(ignoreStderr) updateStatus(`Getting authentication token...`)
+            const ignoreStderr = (args[0] && typeof args[0] == `object` && args[0].ignoreStderr) || false;
+            const handlePlatformResult = (o) => {
+                if(!o || typeof o !== `object`) return res(null);
+
+                const parseObj = (item) => (item && typeof item == `object`) ? Object.assign(item, {
+                    extractor: item.extractor || platform.name.toLowerCase() + (item.type ? `:${item.type.toLowerCase()}` : ``),
+                    extractor_key: item.extractor_key || platform.name[0].toUpperCase() + platform.name.slice(1) + (item.type ? item.type[0].toUpperCase() + item.type.slice(1) : ``),
+                    _off_platform: true,
+                    _platform: platform.name,
+                    _needs_original: true,
+                }) : item;
+
+                const parsed = ytdlpObj.parseInfo(parseObj(o));
+                if(!parsed || typeof parsed !== `object`) return res(null);
+
+                if(parsed.entries) parsed.entries = parsed.entries.filter(item => item && typeof item == `object`).map(parseObj);
+
+                if(!parsed.entries) {
+                    ytdlpObj.findEquivalent(parsed, ignoreStderr).then(equivalent => {
+                        if(!equivalent || equivalent._needs_original || !equivalent.url || authentication.check(equivalent.url) == platform.name) {
+                            console.error(`failed to find ${platform.name} equivalent for "${parsed.title || parsed.url}" (no matching result)`);
+                            if(!ignoreStderr && !global.quitting) sendNotification({
+                                type: `error`,
+                                headingText: `Error finding matching track`,
+                                bodyText: `Could not find a matching stream on YouTube for "${parsed.title || parsed.url}". Please try again.`
+                            });
+                            return res(null);
+                        }
+
+                        ytdlpObj.verifyPlaylist(Object.assign({}, parsed, equivalent, { fullInfo: false }), { forceRun: true, ignoreStderr }).then(full => {
+                            if(!full) return res(null);
+                            res(ytdlpObj.mergeInfo(parsed, full));
+                        }).catch(rej);
+                    }).catch(rej);
+                } else res(parsed);
+            };
+
+            const hasSavedAuth = require(`fs`).existsSync(require(`path`).join(global.configPath || ``, `auth`, platform.name));
+
+            // Allow Spotify track/album/playlist links to work via public metadata even without API keys or Premium.
+            if(platform.name === `spotify` && (name === `listFormats` || name === `resolve`) && !hasSavedAuth) {
+                return func(null, ...args).then(handlePlatformResult).catch(rej);
+            }
+
+            if(platform.name === `spotify` && (name === `search` || name === `musicdata`) && !hasSavedAuth) {
+                return res(null);
+            }
+
+            if(ignoreStderr) updateStatus(`Getting authentication token...`);
             authentication.getToken(platform.name).then(token => {
                 if(token) {
-                    func(token, ...args).then(o => {
-                        const parseObj = (o) => (o && typeof o == `object`) ? Object.assign(o, {
-                            extractor: o.extractor || platform.name.toLowerCase() + (o.type ? `:${o.type.toLowerCase()}` : ``),
-                            extractor_key: o.extractor_key || platform.name[0].toUpperCase() + platform.name.slice(1) + (o.type ? o.type[0].toUpperCase() + o.type.slice(1) : ``),
-                            _off_platform: true,
-                            _platform: platform.name,
-                            _needs_original: true,
-                        }) : o;
-
-                        const parsed = ytdlpObj.parseInfo(parseObj(o));
-
-                        if(parsed.entries) parsed.entries = parsed.entries.filter(o => o && typeof o == `object`).map(parseObj)
-
-                        if(!parsed.entries) {
-                            ytdlpObj.findEquivalent(parsed, ignoreStderr).then(equivalent => {
-                                if(!equivalent || equivalent._needs_original || !equivalent.url || authentication.check(equivalent.url) == platform.name) {
-                                    console.error(`failed to find ${platform.name} equivalent for "${parsed.title || parsed.url}" (no matching result)`);
-                                    if(!ignoreStderr && !global.quitting) sendNotification({
-                                        type: `error`,
-                                        headingText: `Error finding matching track`,
-                                        bodyText: `Could not find a matching stream on YouTube for "${parsed.title || parsed.url}". Please try again.`
-                                    });
-                                    return res(null);
-                                }
-
-                                ytdlpObj.verifyPlaylist(Object.assign({}, parsed, equivalent, {fullInfo: false}), { forceRun: true, ignoreStderr }).then(o => {
-                                    if(!o) return res(null);
-                                    // res(Object.assign(parsed, { formats: o.formats, }));
-                                    res(ytdlpObj.mergeInfo(parsed, o));
-                                }).catch(rej);
-                            }).catch(rej);
-                        } else res(parsed)
-                    }).catch(rej);
+                    func(token, ...args).then(handlePlatformResult).catch(rej);
+                } else if(platform.name === `spotify` && (name === `listFormats` || name === `resolve`)) {
+                    func(null, ...args).then(handlePlatformResult).catch(rej);
                 } else {
-                    console.log(`failed to auth`)
-                    return func(...args).then(res).catch(rej);
+                    console.log(`failed to auth`);
+                    return res(null);
                 }
-            }).catch(rej)
+            }).catch(e => {
+                if(platform.name === `spotify` && (name === `listFormats` || name === `resolve`)) {
+                    return func(null, ...args).then(handlePlatformResult).catch(rej);
+                }
+                rej(e);
+            });
         })
     }
 };
@@ -3699,7 +3726,28 @@ for(const entry of Object.entries(ytdlpObj).filter(o => typeof o[1] == `function
             if(doFunc) {
                 console.log(`running function...`)
                 return new Promise(async (res, rej) => {
-                    doFunc(...args).then(res).catch(async e => {
+                    doFunc(...args).then(result => {
+                        if(!result && authType === `spotify`) {
+                            const ignoreStderr = (args[0] && typeof args[0] == `object` && args[0].ignoreStderr) || false;
+                            if(!ignoreStderr && !global.quitting) sendNotification({
+                                type: `error`,
+                                headingText: `Could not load Spotify link`,
+                                bodyText: `Spotify returned an error (note: Spotify Developer Mode requires an active Premium account) and public metadata fallback could not resolve this link.`,
+                            });
+                            return res(null);
+                        }
+                        res(result);
+                    }).catch(async e => {
+                        if(authType === `spotify`) {
+                            console.error(`failed Spotify platform func (${e}); skipping yt-dlp DRM fallback`);
+                            const ignoreStderr = (args[0] && typeof args[0] == `object` && args[0].ignoreStderr) || false;
+                            if(!ignoreStderr && !global.quitting) sendNotification({
+                                type: `error`,
+                                headingText: `Could not load Spotify link`,
+                                bodyText: `Spotify lookup failed (${e && e.message ? e.message : e}).`,
+                            });
+                            return res(null);
+                        }
                         console.log(`failed platform func, trying built in ytdlp platform!`)
                         try {
                             const attmpt2 = func(...args);
