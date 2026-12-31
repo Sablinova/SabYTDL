@@ -682,7 +682,11 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                     };
         
                     updateMetadata();
-        
+
+                    if(!info.entries && typeof attachPreviewButton == `function`) {
+                        attachPreviewButton(headingContainer, info);
+                    }
+
                     let thumbnail = null;
         
                     if(!thumbnail && info.thumbnails && info.thumbnails.length > 0) thumbnail = info.thumbnails[info.thumbnails.length - 1];
@@ -965,7 +969,8 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                         if(info.formats.filter(f => f.audio).length == 0 && listbox.querySelector(`#downloadBestAudio`)) listbox.querySelector(`#downloadBestAudio`).classList.add(`d-none`);
                         if(info.formats.filter(f => f.video).length == 0 && listbox.querySelector(`#downloadBestVideo`)) listbox.querySelector(`#downloadBestVideo`).classList.add(`d-none`);
 
-                        createFormatFilterBar(formatList, info.formats);
+                        const recMap = pickRecommendedFormats(info.formats);
+                        const filterBar = createFormatFilterBar(formatList, info.formats, recMap);
 
                         for (const i in info.formats) {
                             const format = Object.assign({}, info, info.formats[i], {entries: null, formats: null});
@@ -974,6 +979,7 @@ if(!tabs[`Download`]) tabs[`Download`] = {
         
                             //console.log(format)
                             const formatDownloadType = format.audio && format.video ? `both` : format.audio && !format.video ? `audio` : `video`;
+                            const recMeta = recMap.get(Number(i)) || null;
         
                             const card = formatCard.cloneNode(true);
         
@@ -986,7 +992,7 @@ if(!tabs[`Download`]) tabs[`Download`] = {
         
                             card.querySelector(`#innerFormatCard`).appendChild(saveOptions)
         
-                            renderCompactFormatCard(card, format, formatDownloadType);
+                            renderCompactFormatCard(card, format, formatDownloadType, recMeta);
         
                             card.querySelector(`#fileFormat`).innerHTML = format.ext;
         
@@ -1024,7 +1030,7 @@ if(!tabs[`Download`]) tabs[`Download`] = {
         
                                 console.log(format.format_id)
         
-                                startDownload(card, getSaveOptions(card, Object.assign({}, info, { formats: [ format ] }), { format: format.format_id }))
+                                startDownload(card, getSaveOptions(card, Object.assign({}, info, { formats: [ format ], selectedConversion: format.selectedConversion, trim: format.trim }), { format: format.format_id }))
                             }
         
                             //card.querySelector(`#convertDownload`).parentElement.removeChild(card.querySelector(`#convertDownload`));
@@ -1049,11 +1055,14 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                             }
         
                             btn.onclick = () => btnClick()
-        
+
+                            addRecommendedConvertButton(card, saveOptions, btn, btnClick, recMeta);
+
                             appendCard(card);
         
                             if(i % 25 == 0) await new Promise((resolve) => setTimeout(resolve, 1));
                         };
+                        if(filterBar && filterBar.applyDefault) filterBar.applyDefault();
                     }
         
                     if(info.entries) {

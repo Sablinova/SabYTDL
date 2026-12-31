@@ -135,6 +135,7 @@ contextBridge.exposeInMainWorld(`system`, {
         filedropcb = cb;
     },
     pickFolder: (opt) => invoke(`pickFolder`, opt),
+    reportBug: (payload) => invoke(`reportBug`, payload),
     on: (type, cb) => on(`system-${type}`, (_e, obj) => cb(obj)),
 });
 
@@ -214,6 +215,7 @@ contextBridge.exposeInMainWorld(`mainQueue`, {
     parseInfo: (info) => invoke(`parseInfo`, info),
     parseOutputTemplate: (...arg) => invoke(`parseOutputTemplate`, arg),
     search: (query) => invoke(`search`, query),
+    getPreview: (payload) => invoke(`getPreview`, payload),
     download: (obj) => send(`download`, obj),
     action: (obj) => send(`queueAction`, obj),
     openDir: (id) => invoke(`openDir`, id),

@@ -211,28 +211,74 @@ if(window.parent != window) {
     
             container.style.paddingBottom = `0px`;
     
-            /*if(type == `error` && !hideReportButton) {
-                const button = createButton(`githubIssuesButton`);
-    
-                let reportStrings = [`## Type: ${type[0].toUpperCase() + type.slice(1)}`];
-    
-                if(headingText || title) reportStrings.push(`### Title: \n${headingText || title}`)
-                if(bodyText || content) reportStrings.push(`### Content: \n${bodyText || content}`)
-                if(stack) reportStrings.push(`### Stack: \n\`\`\`${stackType || `js`}\n${stack}\n\`\`\``)
-    
-                button.href = `https://github.com/Sablinova/SabYTDL/issues/new?labels=bug&body=${encodeURIComponent(reportStrings.join(`\n\n`) + `\n\n### Below this line, please describe what caused this error.\n----\n`)}`;
-    
-                const icon = useDocument.createElement(`i`);
-                icon.classList.add(`fab`);
-                icon.classList.add(`fa-github`);
-                icon.style.marginRight = `6px`;
-    
-                button.appendChild(icon);
-                
-                button.innerHTML += `Report on GitHub`
-    
-                container.appendChild(button);
-            }*/
+            if(type == `error` && !hideReportButton && window.system && typeof window.system.reportBug == `function`) {
+                const promptWrap = useDocument.createElement(`div`);
+                promptWrap.className = `sab-bug-prompt`;
+                promptWrap.onclick = (e) => e.stopPropagation();
+
+                const promptText = useDocument.createElement(`div`);
+                promptText.className = `sab-bug-prompt-text`;
+                promptText.textContent = `A bug has been found — send it to a developer?`;
+                promptWrap.appendChild(promptText);
+
+                const btnRow = useDocument.createElement(`div`);
+                btnRow.className = `sab-bug-btn-row`;
+
+                const sendBtn = useDocument.createElement(`button`);
+                sendBtn.type = `button`;
+                sendBtn.className = `sab-bug-btn sab-bug-btn-primary`;
+                sendBtn.textContent = `Send Report`;
+
+                const ghBtn = useDocument.createElement(`button`);
+                ghBtn.type = `button`;
+                ghBtn.className = `sab-bug-btn`;
+                ghBtn.textContent = `GitHub`;
+
+                const payload = {
+                    headingText: headingText || title || `An internal error has occurred!`,
+                    bodyText: bodyText || content || `-- unknown --`,
+                    stack: stack || ``,
+                    stackType: stackType || `js`,
+                };
+
+                sendBtn.onclick = async (e) => {
+                    e.stopPropagation();
+                    sendBtn.disabled = true;
+                    ghBtn.disabled = true;
+                    sendBtn.textContent = `Sending...`;
+                    try {
+                        const res = await window.system.reportBug(payload);
+                        if(res && res.destination === `worker`) {
+                            sendBtn.textContent = res.discordSent ? `Sent!` : `Submitted!`;
+                        } else {
+                            sendBtn.textContent = `Opened GitHub`;
+                        }
+                    } catch(err) {
+                        sendBtn.disabled = false;
+                        ghBtn.disabled = false;
+                        sendBtn.textContent = `Retry`;
+                    }
+                };
+
+                ghBtn.onclick = async (e) => {
+                    e.stopPropagation();
+                    ghBtn.disabled = true;
+                    ghBtn.textContent = `Opening...`;
+                    try {
+                        await window.system.reportBug(Object.assign({}, payload, { forceGitHub: true }));
+                        ghBtn.textContent = `Opened`;
+                    } catch(err) {
+                        ghBtn.disabled = false;
+                        ghBtn.textContent = `GitHub`;
+                    }
+                };
+
+                btnRow.appendChild(sendBtn);
+                btnRow.appendChild(ghBtn);
+                promptWrap.appendChild(btnRow);
+                container.appendChild(promptWrap);
+                container.style.paddingBottom = `10px`;
+            }
         };
 
         if(redirect) {

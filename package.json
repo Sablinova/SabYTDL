@@ -1,6 +1,6 @@
 {
   "name": "sabytdl",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "SabYTDL — Modern Electron frontend for yt-dlp and FFmpeg.",
   "main": "index.js",
   "dependencies": {

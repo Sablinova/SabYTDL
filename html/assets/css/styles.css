@@ -175,6 +175,198 @@ div#everythingContainer.blurred {
   color: rgb(255, 214, 128);
 }
 
+.sab-format-chip-rec {
+  background: rgba(0, 200, 255, 0.22);
+  border: 1px solid rgba(0, 212, 255, 0.38);
+  color: rgb(140, 238, 255);
+}
+
+.sab-format-chip-convert {
+  background: rgba(30, 123, 255, 0.24);
+  border: 1px solid rgba(72, 152, 255, 0.38);
+  color: rgb(176, 214, 255);
+}
+
+@keyframes sab-rec-glow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(0, 212, 255, 0.42), 0 0 18px rgba(0, 243, 255, 0.18), inset 0 0 6px rgba(0, 243, 255, 0.12);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(0, 224, 255, 0.78), 0 0 28px rgba(0, 243, 255, 0.34), inset 0 0 10px rgba(0, 243, 255, 0.24);
+  }
+}
+
+.sab-convert-quick-btn {
+  border: 1px solid rgba(0, 243, 255, 0.85);
+  background: linear-gradient(135deg, rgba(0, 200, 255, 0.32), rgba(30, 123, 255, 0.32));
+  color: rgb(235, 252, 255);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  margin-right: 6px;
+  text-shadow: 0 0 8px rgba(0, 243, 255, 0.45);
+  animation: sab-rec-glow 2.2s ease-in-out infinite;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.sab-convert-quick-btn:hover {
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.50), rgba(30, 123, 255, 0.46));
+  border-color: #00f3ff;
+  transform: translateY(-1px);
+}
+
+.sab-convert-quick-btn:focus-visible {
+  outline: 2px solid #00f3ff;
+  outline-offset: 2px;
+}
+
+#convertDownload:not(.d-none) {
+  border: 1px solid rgba(0, 243, 255, 0.85) !important;
+  background-image: linear-gradient(135deg, rgba(0, 200, 255, 0.26), rgba(30, 123, 255, 0.24)) !important;
+  animation: sab-rec-glow 2.2s ease-in-out infinite;
+  transition: filter 120ms ease, border-color 120ms ease;
+}
+
+#convertDownload:not(.d-none):hover {
+  border-color: #00f3ff !important;
+  filter: brightness(1.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sab-convert-quick-btn,
+  #convertDownload:not(.d-none) {
+    animation: none;
+    box-shadow: 0 0 10px rgba(0, 212, 255, 0.55), 0 0 20px rgba(0, 243, 255, 0.22);
+  }
+}
+
+.sab-bug-prompt {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.sab-bug-prompt-text {
+  font-size: 11px;
+  color: rgba(255, 242, 242, 0.94);
+  margin-bottom: 6px;
+}
+
+.sab-bug-btn-row {
+  display: flex;
+  gap: 6px;
+}
+
+.sab-bug-btn {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.sab-bug-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.sab-bug-btn-primary {
+  border-color: rgba(0, 243, 255, 0.8);
+  background: rgba(0, 200, 255, 0.32);
+}
+
+.sab-bug-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.sab-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  margin-bottom: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(0, 200, 255, 0.10);
+  border: 1px solid rgba(0, 212, 255, 0.28);
+}
+
+.sab-preview-bar.is-playing {
+  background: rgba(0, 200, 255, 0.18);
+  border-color: rgba(0, 243, 255, 0.62);
+}
+
+.sab-preview-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 243, 255, 0.72);
+  background: rgba(0, 200, 255, 0.28);
+  color: rgb(235, 252, 255);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.sab-preview-btn:hover {
+  background: rgba(0, 200, 255, 0.46);
+  transform: scale(1.05);
+}
+
+.sab-preview-btn:focus-visible,
+.sab-bug-btn:focus-visible {
+  outline: 2px solid #00f3ff;
+  outline-offset: 2px;
+}
+
+.sab-preview-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sab-preview-label {
+  font-size: 11px;
+  line-height: 1.2;
+  color: rgba(235, 250, 255, 0.92);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sab-preview-progress {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.sab-preview-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #00c8ff, #00f3ff);
+  transition: width 120ms linear;
+}
+
+.sab-format-card #buttonsDiv {
+  flex-direction: row !important;
+  align-items: center !important;
+}
+
 .sab-format-details {
   margin-top: 3px;
 }

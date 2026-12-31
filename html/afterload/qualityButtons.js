@@ -21,13 +21,16 @@ const setDefaultSaveOptValues = (node, info, colorScheme) => {
 
         conversionOptions(node, info, colorScheme)
 
-        if(info.entries && info.entries.length > 0) {
-            //if(!node.querySelector(`#saveLocation`).value.endsWith(navigator.platform.toLowerCase() == `win32` ? `\\` : `/`)) node.querySelector(`#saveLocation`).value += navigator.platform.toLowerCase() == `win32` ? `\\` : `/`
+        if(info.entries && info.entries.length > 1) {
             node.querySelector(`#saveLocation`).value = (info._platform == `file` ? `Converted` : info.title)
-        } else if(info.album) {
-            node.querySelector(`#saveLocation`).value = info.album
+        } else if(info.entries && info.entries.length === 1 && info._platform == `file`) {
+            node.querySelector(`#saveLocation`).value = `Converted`
         } else if(info[`playlist-title`]) {
             node.querySelector(`#saveLocation`).value = info[`playlist-title`]
+        } else if(info.album && info.album !== info.title && info.total_tracks > 1) {
+            node.querySelector(`#saveLocation`).value = info.album
+        } else {
+            node.querySelector(`#saveLocation`).value = ``
         }
     } else console.log(`no saveLocation`)
 };
@@ -355,9 +358,10 @@ const qualityButtons = ({node, card, info, overrideDownloadObj, centerURLBox, re
     node.querySelector(`#basedir`).innerText = `${info.saveLocation || (config && config.saveLocation ? config.saveLocation : `Save Location`)}`;
     //saveLocation.value = `${config && config.saveLocation ? config.saveLocation : ``}`;
 
-    if(info.entries && info.entries.length > 0) {
-        //if(!saveLocation.value.endsWith(`/`) && !saveLocation.value.endsWith(`\\`)) saveLocation.value += navigator.platform.toLowerCase() == `win32` ? `\\` : `/`
+    if(info.entries && info.entries.length > 1) {
         saveLocation.value = (info._platform == `file` ? `Converted` : info.title)
+    } else if(info.entries && info.entries.length === 1 && info._platform == `file`) {
+        saveLocation.value = `Converted`
     }
 
     const modifyQualityButtonsDropdown = () => {

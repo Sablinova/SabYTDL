@@ -3050,7 +3050,7 @@ const ytdlpObj = {
             const originalFormatObj = thisFormat;
             const convertExists = convert && typeof convert == `object` && Object.keys(convert).filter(s => convert[s]).length;
 
-            const runYtdlp = async () => {
+            const runYtdlp = async (retryAttempt = 0) => {
                 if(!convertExists) convert = null;
 
                 thisFormat = originalFormatObj || getFormat({info, format: originalFilteredFormat, ext});
@@ -3120,6 +3120,7 @@ const ytdlpObj = {
                 });
 
                 let fallbackToFFmpeg = false;
+                let sawTransient403 = false;
 
                 proc.once('info', newInfo => {
                     console.log(`INFODUMP RECEIVED`);
@@ -3137,6 +3138,9 @@ const ytdlpObj = {
                             //console.log(`not doing anything with this error`, string.trim())
                         } else if(string.toLowerCase().includes(`ffmpeg could not be found`)) {
                             fallbackToFFmpeg = true;
+                        } else if(/http error 403|403:\s*forbidden/i.test(string) && retryAttempt < 2 && !killAttempt) {
+                            sawTransient403 = true;
+                            console.warn(`yt-dlp hit transient 403 on ${url}; retrying (${retryAttempt + 1}/2)...`);
                         } else {
                             appendError({
                                 at: `yt-dlp download`,
@@ -3172,6 +3176,12 @@ const ytdlpObj = {
                         console.log(`nothing to kill...`)
                         killAttempt++
                     }});
+
+                    if(sawTransient403 && !killAttempt && retryAttempt < 2) {
+                        update({ status: `Retrying download (${retryAttempt + 1}/2)...` });
+                        await new Promise(r => setTimeout(r, 400));
+                        return runYtdlp(retryAttempt + 1);
+                    }
 
                     if(fallbackToFFmpeg && ffmpegExists) {
                         if(!convert) {

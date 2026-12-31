@@ -1,0 +1,12 @@
+name = "sabytdl-bug-reports"
+main = "worker.js"
+compatibility_date = "2026-12-31"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+GITHUB_REPO = "Sablinova/SabYTDL"
