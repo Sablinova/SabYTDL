@@ -1508,7 +1508,10 @@ const ytdlpObj = {
 
                 if(useFormat) {
                     useFormat = Object.assign({}, useFormat);
-                    const audioFmt = ytdlpObj.getFormat({info, format: `ba`, depth});
+                    let audioFmt = ytdlpObj.getFormat({info, format: `ba`, depth});
+                    if(!audioFmt || !audioFmt.url || !audioFmt.audio || audioFmt.format_id == useFormat.format_id) {
+                        audioFmt = ytdlpObj.getFormat({info, format: `ba`, depth: 0});
+                    }
                     useFormat.audioFormat = audioFmt && audioFmt.format_id != useFormat.format_id ? audioFmt : undefined;
                 } else {
                     useFormat = ytdlpObj.getFormat({info, format: `ba`, depth});
@@ -3098,11 +3101,13 @@ const ytdlpObj = {
 
                 thisFormat = originalFormatObj || getFormat({info, format: originalFilteredFormat, ext});
 
-                args = [`-f`, format, url, `-o`, require(`path`).join(saveTo, temporaryFilename) + `.%(ext)s`, `--no-mtime`, ...additionalArgs];
+                const ytdlpFormat = format || (originalFormat === `bv*+ba/b` && !info.is_live && ffmpegExists ? `bv*+ba/b` : null);
+                args = [`-f`, ytdlpFormat, url, `-o`, require(`path`).join(saveTo, temporaryFilename) + `.%(ext)s`, `--no-mtime`, ...additionalArgs];
 
-                if(!format) args.splice(0, 2)
+                if(!ytdlpFormat) args.splice(0, 2)
     
-                args.push(`--ffmpeg-location`, ``);
+                const useYtdlpFFmpeg = Boolean(ffmpegExists && ytdlpObj.ffmpegPath && (originalFormat === `bv*+ba/b` || (typeof ytdlpFormat === `string` && ytdlpFormat.includes(`+`))));
+                args.push(`--ffmpeg-location`, useYtdlpFFmpeg ? ytdlpObj.ffmpegPath : ``);
         
                 if(!ffmpegExists) {
                     console.log(`ffmpeg not found`);
@@ -3379,6 +3384,19 @@ const ytdlpObj = {
                         console.log(`streaming${convertExists ? ` AND converting` : ``} with ffmpeg`);
 
                         let abortFFmpeg = false;
+
+                        if(originalFormat == `bv*+ba/b` && thisFormat && thisFormat.video && !thisFormat.audio) {
+                            const hasValidAudio = thisFormat.audioFormat && typeof thisFormat.audioFormat == `object` && thisFormat.audioFormat.url && thisFormat.audioFormat.url != thisFormat.url;
+                            if(!hasValidAudio) {
+                                const fallbackAudio = getFormat({info, format: `ba`, depth: 0});
+                                if(fallbackAudio && fallbackAudio.url && fallbackAudio.url != thisFormat.url) {
+                                    thisFormat = Object.assign({}, thisFormat, { audioFormat: fallbackAudio });
+                                } else if(info.formats && info.formats.some(f => f.audio)) {
+                                    console.warn(`ffmpeg attempt ${Number(attempt)+1}: skipping video-only format ${thisFormat.format_id} with no separate audio stream for bv*+ba/b`);
+                                    continue;
+                                }
+                            }
+                        }
         
                         if(thisFormat && thisFormat.url && thisFormat.audioFormat && typeof thisFormat.audioFormat == `object` && thisFormat.audioFormat.url && thisFormat.audioFormat.url != thisFormat.url) {
                             if(!convertExists) {
