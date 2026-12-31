@@ -40,3 +40,180 @@ div#everythingContainer.blurred {
   filter: blur(8px);
   transition: filter, 2s cubic-bezier(.08,.60,.06,1.01);
 }
+
+.sab-format-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: calc(100% - 40px);
+  margin: 2px 0 6px;
+}
+
+.sab-filter-pill {
+  border: 1px solid rgba(0, 212, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(242, 248, 255, 0.88);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.sab-filter-pill:hover {
+  border-color: rgba(0, 212, 255, 0.55);
+  background: rgba(0, 200, 255, 0.16);
+}
+
+.sab-filter-pill[aria-pressed="true"] {
+  background: rgba(0, 200, 255, 0.90);
+  border-color: rgba(0, 200, 255, 0.95);
+  color: rgb(5, 14, 28);
+}
+
+.sab-filter-pill:focus-visible,
+.sab-format-details summary:focus-visible {
+  outline: 2px solid #00f3ff;
+  outline-offset: 2px;
+}
+
+.sab-format-card {
+  margin-top: 6px !important;
+  min-height: 44px !important;
+  border-radius: 10px !important;
+}
+
+.sab-format-card[hidden] {
+  display: none !important;
+}
+
+.sab-format-card #formatCardBG {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.sab-format-card #innerFormatCard {
+  padding: 8px 10px !important;
+}
+
+.sab-format-card #leftContent {
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  flex: 1 1 auto;
+  padding-right: 8px;
+}
+
+.sab-format-card #nameDiv {
+  margin-bottom: 4px !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  width: 100% !important;
+}
+
+.sab-format-card #formatName {
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sab-format-card #mediaIcons {
+  max-width: 38px !important;
+  min-width: 38px !important;
+  width: 38px !important;
+  padding: 4px 6px !important;
+}
+
+.sab-format-card #formatIdentifiers > div:first-child {
+  min-width: 44px !important;
+  width: auto !important;
+  max-width: none !important;
+}
+
+.sab-format-card #fileFormat {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.sab-format-card #buttonsDiv {
+  min-height: 30px !important;
+  margin-left: 8px !important;
+}
+
+.sab-format-card #formatDownload {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  font-size: 12px;
+}
+
+.sab-format-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.sab-format-chip {
+  font-size: 10px;
+  line-height: 1.3;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(242, 248, 255, 0.84);
+  white-space: nowrap;
+}
+
+.sab-format-chip-drm {
+  background: rgba(255, 170, 0, 0.22);
+  color: rgb(255, 214, 128);
+}
+
+.sab-format-details {
+  margin-top: 3px;
+}
+
+.sab-format-details summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: rgba(0, 212, 255, 0.82);
+  user-select: none;
+  border-radius: 4px;
+}
+
+.sab-format-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.sab-format-details summary::before {
+  content: "▸";
+  font-size: 9px;
+  transition: transform 120ms ease;
+}
+
+.sab-format-details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.sab-format-details #formatMetaList {
+  margin: 4px 0 4px !important;
+  padding-left: 16px;
+  font-size: 11px;
+  opacity: 0.88;
+}
+
+.sab-format-details #formatTags {
+  margin: 0 !important;
+  font-size: 10px !important;
+  opacity: 0.7;
+}

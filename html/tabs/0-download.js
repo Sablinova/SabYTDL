@@ -964,7 +964,9 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                     if(info.formats) {
                         if(info.formats.filter(f => f.audio).length == 0 && listbox.querySelector(`#downloadBestAudio`)) listbox.querySelector(`#downloadBestAudio`).classList.add(`d-none`);
                         if(info.formats.filter(f => f.video).length == 0 && listbox.querySelector(`#downloadBestVideo`)) listbox.querySelector(`#downloadBestVideo`).classList.add(`d-none`);
-                        
+
+                        createFormatFilterBar(formatList, info.formats);
+
                         for (const i in info.formats) {
                             const format = Object.assign({}, info, info.formats[i], {entries: null, formats: null});
         
@@ -984,48 +986,7 @@ if(!tabs[`Download`]) tabs[`Download`] = {
         
                             card.querySelector(`#innerFormatCard`).appendChild(saveOptions)
         
-                            const formatName = card.querySelector(`#formatName`);
-        
-                            const list = card.querySelector(`#formatMetaList`);
-        
-                            const listMetaItems = {
-                                video: list.querySelector(`#formatMetaVideoItem`).cloneNode(true),
-                                audio: list.querySelector(`#formatMetaAudioItem`).cloneNode(true)
-                            }
-        
-                            list.querySelector(`#formatMetaVideoItem`).remove();
-                            list.querySelector(`#formatMetaAudioItem`).remove();
-        
-                            const tags = formatToTags(format)
-        
-                            formatName.innerHTML = tags.format;
-                            if(tags.filesize) format.innerHTML += ` (${tags.filesize})`;
-                            if(tags.drm) format.innerHTML += ` (DRM)`;
-        
-                            for (type of Object.keys(tags.meta)) {
-                                console.log(`appending ${type} meta for ${tags.format}`)
-        
-                                if(listMetaItems[type]) {
-                                    for (key of Object.keys(tags.meta[type])) {
-                                        if(tags.meta[type][key] != `none`) {
-                                            console.log(`appending ${key} meta with value ${tags.meta[type][key]}`)
-        
-                                            const item = listMetaItems[type].cloneNode(true);
-        
-                                            item.querySelector(`#txt`).innerHTML = key + `: ` + tags.meta[type][key];
-        
-                                            list.appendChild(item);
-                                        }
-                                    }
-                                } else {
-                                    console.log(`no ${type} list item found`)
-                                }
-                            };
-        
-                            if(tags.extra.length > 0) {
-                                card.querySelector(`#formatTags`).classList.remove(`d-none`);
-                                card.querySelector(`#formatTags`).innerHTML = tags.extra.join(` | `);
-                            }
+                            renderCompactFormatCard(card, format, formatDownloadType);
         
                             card.querySelector(`#fileFormat`).innerHTML = format.ext;
         
