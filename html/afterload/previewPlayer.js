@@ -191,10 +191,16 @@
                 return;
             }
             trimBtn.disabled = false;
-            const offsetNote = /youtube/i.test(lastClip.source || ``)
-                ? `matching the previewed clip`
-                : `0:00–${formatSec(lastClip.end)} (${lastClip.source} clip offset)`;
-            trimBtn.title = `Set Trim ${formatSec(lastClip.start)} – ${formatSec(lastClip.end)} (${offsetNote})`;
+            if(Number.isFinite(lastClip.trackStart)) {
+                const end = lastClip.duration > 0
+                    ? Math.min(lastClip.duration, lastClip.trackStart + selectedLen)
+                    : (lastClip.trackStart + selectedLen);
+                trimBtn.title = `Set Trim ${formatSec(lastClip.trackStart)} – ${formatSec(end)} (${lastClip.trackSource || lastClip.source})`;
+            } else if(lastClip.trackAudioUrl) {
+                trimBtn.title = `Detect where this ${selectedLen}s clip starts in the track and fill Trim`;
+            } else {
+                trimBtn.title = `${lastClip.source} clip doesn't include a track timestamp`;
+            }
         };
 
         const resetUI = (msg = `Preview ${selectedLen}s`) => {
@@ -220,11 +226,7 @@
                 const maxByAudio = Number.isFinite(activeAudio.duration) ? Math.max(1, activeAudio.duration - activeStartAt) : selectedLen;
                 activeClipDur = Math.min(selectedLen, maxByAudio);
                 if(lastClip) {
-                    lastClip = {
-                        start: activeStartAt,
-                        end: activeStartAt + activeClipDur,
-                        source: activePreview ? activePreview.source : ``,
-                    };
+                    lastClip.clipLen = activeClipDur;
                     updateTrimTooltip();
                 }
                 const elapsed = Math.max(0, activeAudio.currentTime - activeStartAt);
@@ -258,14 +260,43 @@
 
         trimBtn.addEventListener(`click`, async () => {
             if(!lastClip) return;
-            const prevText = trimBtn.textContent;
+            const prevText = `Use in Trim`;
             trimBtn.disabled = true;
-            const ok = await applyClipToTrim(headingContainer, lastClip);
-            trimBtn.textContent = ok ? `Trim set!` : `Unavailable`;
+
+            if(!Number.isFinite(lastClip.trackStart) && lastClip.previewUrl && lastClip.trackAudioUrl) {
+                trimBtn.textContent = `Matching...`;
+                try {
+                    const matched = await window.mainQueue.getPreview({
+                        action: `matchOffset`,
+                        previewUrl: lastClip.previewUrl,
+                        trackAudioUrl: lastClip.trackAudioUrl,
+                        httpHeaders: lastClip.trackHeaders || null,
+                        duration: lastClip.duration || duration,
+                    });
+                    if(matched && matched.offset !== null && matched.offset !== undefined && Number.isFinite(Number(matched.offset))) {
+                        lastClip.trackStart = Number(matched.offset);
+                        lastClip.trackSource = `Matched (${Math.round((matched.score || 0) * 100)}%)`;
+                    }
+                } catch(e) {}
+            }
+
+            if(!Number.isFinite(lastClip.trackStart)) {
+                trimBtn.textContent = `No offset`;
+                setTimeout(() => {
+                    trimBtn.textContent = prevText;
+                    updateTrimTooltip();
+                }, 1800);
+                return;
+            }
+
+            const start = Math.max(0, lastClip.trackStart);
+            const end = lastClip.duration > 0 ? Math.min(lastClip.duration, start + selectedLen) : (start + selectedLen);
+            const ok = await applyClipToTrim(headingContainer, { start, end, source: lastClip.trackSource || lastClip.source });
+            trimBtn.textContent = ok ? `Trim ${formatSec(start)}` : `Unavailable`;
             setTimeout(() => {
                 trimBtn.textContent = prevText;
                 updateTrimTooltip();
-            }, 1500);
+            }, 1800);
         });
 
         btn.addEventListener(`click`, async () => {
@@ -298,7 +329,9 @@
                         format_note: f.format_note,
                         abr: f.abr,
                         tbr: f.tbr,
+                        http_headers: f.http_headers || null,
                     })) : null,
+                    httpHeaders: info._headers || info.http_headers || null,
                 });
             } catch(e) {
                 preview = null;
@@ -331,8 +364,13 @@
                     if(activeStartAt > 0) audio.currentTime = activeStartAt;
                 }
                 lastClip = {
-                    start: activeStartAt,
-                    end: activeStartAt + activeClipDur,
+                    trackStart: preview.trackStart !== null && preview.trackStart !== undefined && Number.isFinite(Number(preview.trackStart)) ? Number(preview.trackStart) : null,
+                    trackSource: preview.trackSource || null,
+                    clipLen: activeClipDur,
+                    previewUrl: preview.url,
+                    trackAudioUrl: preview.trackAudioUrl || null,
+                    trackHeaders: preview.trackHeaders || info._headers || null,
+                    duration,
                     source: preview.source,
                 };
                 updateTrimTooltip();
