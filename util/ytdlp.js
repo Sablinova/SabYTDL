@@ -3389,10 +3389,18 @@ const ytdlpObj = {
         });
 
         const match = (thisInfo, resultsInfo) => {
+            if(!thisInfo || !thisInfo.media_metadata || !thisInfo.media_metadata.general) {
+                return Object.assign(thisInfo || {}, { _needs_original: true });
+            }
+            if(!resultsInfo || !Array.isArray(resultsInfo.entries)) {
+                return Object.assign(thisInfo, { _needs_original: true });
+            }
+
             const originalTitle = thisInfo.media_metadata.general.title;
             const originalArtist = thisInfo.media_metadata.general.artist;
 
-            resultsInfo.entries = resultsInfo.entries?.map(result => {
+            resultsInfo.entries = resultsInfo.entries.map(result => {
+                if(!result || !result.media_metadata || !result.media_metadata.general) return undefined;
                 const { title, artist } = result.media_metadata.general;
 
                 result.similarities = {};
@@ -3457,7 +3465,7 @@ const ytdlpObj = {
                         result.similarity += result.similarities.durationAddition;
 
                         return result;
-                    } else if(!targetDuration || resultsInfo.entries.filter(o => o.originalDuration).length == 0) { // if no results have a duration, go ahead and return this
+                    } else if(!targetDuration || resultsInfo.entries.filter(o => o && o.originalDuration).length == 0) { // if no results have a duration, go ahead and return this
                         return result;
                     } else return undefined; // if this result doesn't have a duration, AND other results have durations, don't return it
                 } else return undefined;
@@ -3478,11 +3486,11 @@ const ytdlpObj = {
         if(info.entries) for(const i in info.entries) {
             const entry = info.entries[i];
 
-            manager.createDownload([{query: `"${e.artist}" - ${e.title}`, from: `youtube`, count: 15, noVerify: true, ignoreStderr}, false], (e) => {
+            manager.createDownload([{query: `"${entry.artist}" - ${entry.title}`, from: `youtube`, count: 15, noVerify: true, ignoreStderr}, false], (e) => {
                 if(e) {
                     console.log(`new info!`);
-                    const match = match(entry, ytdlpObj.parseInfo(e));
-                    console.log(`added "${entry.title}" (id: ${entry.id} / url: ${entry.url}) to index ${i}`)
+                    const matched = match(entry, ytdlpObj.parseInfo(e));
+                    console.log(`added "${entry.title}" (id: ${entry.id} / url: ${entry.url}) to index ${i}`, Boolean(matched))
                 } else badEntries++;
             }, platform || `search`);
         } else {

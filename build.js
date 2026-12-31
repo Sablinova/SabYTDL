@@ -317,15 +317,19 @@ if(require.main == module) {
                 config.asar = false;
             }
             
+            // Always embed publish config so electron-builder writes resources/app-update.yml into packaged apps.
+            config.publish = {
+                provider: "github",
+                owner: "Sablinova",
+                repo: "SabYTDL",
+                vPrefixedTagName: true
+            };
+            let shouldPublish = false;
+
             if(process.argv.find(s => s == `publish`)) {
                 console.log(`Publishing...`);
-                config.publish = {
-                    provider: "github",
-                    owner: "Sablinova",
-                    repo: "SabYTDL",
-                    vPrefixedTagName: false,
-                    releaseType: "draft"
-                };
+                config.publish.releaseType = "draft";
+                shouldPublish = true;
             } else if(process.argv.find(s => s == `nightly`)) {
                 console.log(`Using nightly build...`);
     
@@ -340,13 +344,8 @@ if(require.main == module) {
             
                 //config.appId += `nightly`;
                 
-                config.publish = {
-                    provider: "github",
-                    owner: "Sablinova",
-                    repo: "SabYTDL",
-                    vPrefixedTagName: false,
-                    releaseType: "draft"
-                };
+                config.publish.releaseType = "draft";
+                shouldPublish = true;
             }
     
             console.log(`Building:\n| ${config.productName} (${config.appId})\n| version: ${config.extraMetadata.version}\n| commit: ${config.extraMetadata.commitHash}\n| full commit: ${config.extraMetadata.fullCommitHash}\n| build number: ${config.extraMetadata.buildNumber}`)
@@ -381,7 +380,7 @@ if(require.main == module) {
                 console.log(`Spawning electron-builder at ${eb}`)
     
                 //const procArgs = [`run`, `electron-builder`, `--`, `-c`, `./build.json`, ...(process.argv.find(s => s == `pack`) ? [`--dir`] : []), ...(config.publish ? [`-p`, `always`] : [`-p`, `never`])]
-                const procArgs = [`-c`, `./build.json`, ...(process.argv.find(s => s == `pack`) ? [`--dir`] : []), ...(config.publish ? [`-p`, `always`] : [`-p`, `never`])]
+                const procArgs = [`-c`, `./build.json`, ...(process.argv.find(s => s == `pack`) ? [`--dir`] : []), ...(shouldPublish && !process.argv.find(s => s == `pack`) ? [`-p`, `always`] : [`-p`, `never`])]
     
                 console.log(`Spawning eb with args "${procArgs.join(` `)}"`);
                 

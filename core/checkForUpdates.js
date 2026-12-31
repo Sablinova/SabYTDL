@@ -28,7 +28,7 @@ const setProgress = (opt) => {
 const notifyWithInfo = (info, downloaded) => {
     while(promises.length) promises.pop().res(true);
 
-    global.updateAvailable = info.version.slice(6);
+    global.updateAvailable = `${info.version || ``}`.replace(/^v/, ``);
 
     if(global.window) global.window.webContents.send(`updateAvailable`);
 
@@ -74,7 +74,7 @@ const notifyWithInfo = (info, downloaded) => {
 
     const opt = {
         headingText: `Update available! (${info.releaseName})`,
-        bodyText: (`${date} -- "${global.updateAvailable}" `) + (downloaded ? `is available to download!` : `will be installed when you exit!`)
+        bodyText: (`${date} -- "${global.updateAvailable}" `) + (downloaded ? `has been downloaded and will be installed when you exit!` : `is available to download!`)
     };
 
     if(!downloaded) Object.assign(opt, {
