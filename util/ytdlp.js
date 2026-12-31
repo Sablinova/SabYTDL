@@ -2063,37 +2063,73 @@ const ytdlpObj = {
                                         if(info.media_metadata.url.thumbnail_url) thumbnails.unshift({ url: info.media_metadata.url.thumbnail_url, preference: 0, id: `metadata` });
     
                                         for(const thumbnail of thumbnails) {
+                                            if(!thumbnail || !thumbnail.url) continue;
+
                                             const code = await new Promise(async res => {
                                                 thumbnailAttempts++;
-    
+
                                                 let extension = thumbnail.id ? ` "${thumbnail.id}"` : ``;
                                                 if(thumbnail.preference) extension += ` (priority ${thumbnail.preference})`;
-    
+
                                                 progressNum = 15;
                                                 setProgress(`thumbnail`, {progressNum, status: `Converting thumbnail` + extension + `...`})
                                                 //update({status: `Converting thumbnail` + extension + `...`})
-            
-                                                const imgConvertProc = child_process.execFile(ytdlpObj.ffmpegPath, [`-y`, `-i`, thumbnail.url, `-update`, `1`, `-vf`, `crop=min(in_w\\,in_h):min(in_w\\,in_h)`, target + `.png`]);
-            
+
+                                                let thumbInput = thumbnail.url;
+                                                let thumbTemp = null;
+
+                                                const cleanupThumbTemp = () => {
+                                                    if(thumbTemp) {
+                                                        const p = thumbTemp;
+                                                        thumbTemp = null;
+                                                        fs.promises.unlink(p).catch(() => {});
+                                                    }
+                                                };
+
+                                                if(/^https?:\/\//i.test(thumbnail.url)) {
+                                                    try {
+                                                        const resp = await fetch(thumbnail.url);
+                                                        if(!resp.ok) return res(1);
+                                                        thumbTemp = target + `.thumb.tmp`;
+                                                        await fs.promises.writeFile(thumbTemp, Buffer.from(await resp.arrayBuffer()));
+                                                        thumbInput = thumbTemp;
+                                                    } catch(e) {
+                                                        console.error(`failed to fetch thumbnail (${thumbnail.url}):`, e);
+                                                        cleanupThumbTemp();
+                                                        return res(1);
+                                                    }
+                                                }
+
+                                                const imgConvertProc = child_process.execFile(ytdlpObj.ffmpegPath, [`-y`, `-i`, thumbInput, `-update`, `1`, `-vf`, `crop=min(in_w\\,in_h):min(in_w\\,in_h)`, target + `.png`]);
+
                                                 imgConvertProc.stdout.on(`data`, d => {
                                                     //console.log(d.toString().trim())
                                                     progressNum += 1;
                                                     if(progressNum > 60) progressNum = 60;
                                                     setProgress(`thumbnail`, {progressNum})
                                                 })
-            
+
                                                 //imgConvertProc.stderr.on(`data`, d => {
                                                 //    console.error(d.toString().trim())
                                                 //})
-            
+
+                                                let settled = false;
                                                 imgConvertProc.once(`close`, c => {
+                                                    if(settled) return;
+                                                    settled = true;
+                                                    cleanupThumbTemp();
                                                     successfulThumbnail = c == 0 ? thumbnail : successfulThumbnail;
                                                     res(c)
                                                 });
 
-                                                imgConvertProc.once(`error`, e => res(1));
+                                                imgConvertProc.once(`error`, e => {
+                                                    if(settled) return;
+                                                    settled = true;
+                                                    cleanupThumbTemp();
+                                                    res(1);
+                                                });
                                             });
-    
+
                                             if(code == 0) break;
                                         };
     
@@ -2273,9 +2309,11 @@ const ytdlpObj = {
     
                         totalTrimmedDuration = Math.max(0, (totalDuration[1] ? totalDuration[1] - totalDuration[0] : null));
     
-                        if(seek[0] != 0 || seek[1] != Math.ceil(info.duration.units.ms/1000).toFixed(3)) {
+                        const isTrimmed = Boolean(convert.trimFrom || convert.trimTo) && (seek[0] != 0 || seek[1] != (info.duration.units.ms/1000).toFixed(3));
+                        const trimSuffix = `.trimmed (${seek[0]}-${seek[1]})`;
+                        if(isTrimmed && !ytdlpFilename.trim().endsWith(trimSuffix)) {
                             usedFilename = true;
-                            ytdlpFilename = ytdlpFilename.trim() + `.trimmed (${seek[0]}-${seek[1]})`;
+                            ytdlpFilename = ytdlpFilename.trim() + trimSuffix;
                         }
                     };
                     
