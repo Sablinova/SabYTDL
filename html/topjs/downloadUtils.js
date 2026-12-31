@@ -172,25 +172,35 @@ var createDownloadManager = (card, id) => {
     return { update, complete, status, progress }
 }
 
-var startDownload = (originalCard, opt) => {
+var startDownload = (originalCard, opt, options = {}) => {
     console.log(`startDownload:`, new Error().stack)
+
+    const keepCard = Boolean(
+        (options && options.keepCard)
+        || originalCard.id === `listbox`
+        || originalCard.id === `qualityButtons`
+        || originalCard.id === `formatCard`
+        || (originalCard.classList && originalCard.classList.contains(`sab-format-card`))
+    );
 
     opt.extraArguments = document.getElementById(`extraArguments`) ? document.getElementById(`extraArguments`).value : ``;
 
     if(config.animations.reduceAnimations) {
         mainQueue.download(opt);
-        anime({
-            targets: originalCard.children || originalCard,
-            opacity: 0,
-            duration: 500,
-            easing: `easeOutExpo`,
-            complete: () => {
-                if(originalCard.parentNode) originalCard.parentNode.removeChild(originalCard);
-            }
-        })
+        if(!keepCard) {
+            anime({
+                targets: originalCard.children || originalCard,
+                opacity: 0,
+                duration: 500,
+                easing: `easeOutExpo`,
+                complete: () => {
+                    if(originalCard.parentNode) originalCard.parentNode.removeChild(originalCard);
+                }
+            })
+        }
     } else if(config.animations.disableAnimations) {
         mainQueue.download(opt);
-        if(originalCard.parentNode) originalCard.parentNode.removeChild(originalCard);
+        if(!keepCard && originalCard.parentNode) originalCard.parentNode.removeChild(originalCard);
     } else {
         const downloadsListBtn = document.getElementById(`downloadsList`);
         const targetPosition = downloadsListBtn.getBoundingClientRect();
@@ -204,6 +214,10 @@ var startDownload = (originalCard, opt) => {
         }
     
         const card = originalCard.cloneNode(true);
+        card.querySelectorAll(`audio, video`).forEach(media => {
+            try { media.pause(); } catch(e) {}
+            media.removeAttribute(`src`);
+        });
     
         card.opacity = 1;
         card.style.opacity = 1;
@@ -214,30 +228,39 @@ var startDownload = (originalCard, opt) => {
         const currentPosition = originalCard.getBoundingClientRect();
         
         document.body.appendChild(card);
-    
-        originalCard.style.opacity = 0;
-    
-        const originalCardValues = removeElements(originalCard, {padding: true})
-        
-        anime({
-            targets: originalCard,
-            minHeight: [originalCardValues.height, 0],
-            maxHeight: [originalCardValues.height, 0],
-            height: [originalCardValues.height, 0],
-            minWidth: [originalCardValues.width, 0],
-            maxWidth: [originalCardValues.width, 0],
-            width: [originalCardValues.width, 0],
-            marginBottom: 0,
-            marginTop: 0,
-            marginLeft: 0,
-            marginRight: 0,
-            margin: 0,
-            duration: 1400,
-            easing: `easeInOutExpo`,
-            complete: () => {
-                if(originalCard.parentNode) originalCard.parentNode.removeChild(originalCard);
-            }
-        });
+
+        let originalCardValues;
+
+        if(keepCard) {
+            originalCardValues = {
+                width: originalCard.offsetWidth,
+                height: originalCard.offsetHeight,
+            };
+        } else {
+            originalCard.style.opacity = 0;
+
+            originalCardValues = removeElements(originalCard, {padding: true})
+
+            anime({
+                targets: originalCard,
+                minHeight: [originalCardValues.height, 0],
+                maxHeight: [originalCardValues.height, 0],
+                height: [originalCardValues.height, 0],
+                minWidth: [originalCardValues.width, 0],
+                maxWidth: [originalCardValues.width, 0],
+                width: [originalCardValues.width, 0],
+                marginBottom: 0,
+                marginTop: 0,
+                marginLeft: 0,
+                marginRight: 0,
+                margin: 0,
+                duration: 1400,
+                easing: `easeInOutExpo`,
+                complete: () => {
+                    if(originalCard.parentNode) originalCard.parentNode.removeChild(originalCard);
+                }
+            });
+        }
     
         card.style.position = `fixed`;
     

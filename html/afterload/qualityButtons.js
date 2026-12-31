@@ -275,16 +275,30 @@ const saveOptionsAnimations = {
     })
 };
 
-const send = ({card, node, info, format, overrideDownloadObj, centerURLBox}) => {
-    node.querySelectorAll(`.btn`).forEach(btn => btn.disabled = true);
+const send = ({card, node, info, format, overrideDownloadObj}) => {
+    const confirmBtns = [
+        node.querySelector(`#confirmDownload`),
+        node.querySelector(`#confirmDownload-2`),
+    ].filter(Boolean);
+
+    confirmBtns.forEach(btn => {
+        if(!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-check" id="icon" style="margin-right: 6px;"></i>Queued!`;
+    });
 
     const saveOpt = getSaveOptions(card || node, info, Object.assign({}, {
         format,
     }, overrideDownloadObj));
 
-    startDownload(card || node, saveOpt);
+    startDownload(card || node, saveOpt, { keepCard: true });
 
-    if(centerURLBox) centerURLBox(false);
+    setTimeout(() => {
+        confirmBtns.forEach(btn => {
+            btn.disabled = false;
+            if(btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+        });
+    }, 1000);
 }
 
 const qualityButtons = ({node, card, info, overrideDownloadObj, centerURLBox, removeEntry, colorScheme}) => {
@@ -465,7 +479,7 @@ const qualityButtons = ({node, card, info, overrideDownloadObj, centerURLBox, re
     
         if(hasFFmpeg && downloadWithFFmpeg && downloadBest && downloadBest.innerHTML != bestQualityStr) {
             downloadBest.innerHTML = bestQualityStr
-            downloadBest.setAttribute(`title`, `The best video & audio quality (when applicable) will be downloaded simultaneously and merged together utilizing FFmpeg when necessary.\n\nIf FFmpeg is not present when the download begins, the best quality that contains both audio and video (when applicable) will be downloaded instead with yt-dlp, which will usually result in a lower quality on certain platforms.\n\nPlease note that downloading with FFmpeg may end up being slower than downloading with yt-dlp, as it would likely be downloading multiple streams at once. You can disable this in the settings through the "${config.strings.downloadWithFFmpeg}" option!`)
+            downloadBest.setAttribute(`title`, `The best video & audio quality (when applicable) will be downloaded simultaneously and muxed directly into the native container (usually MP4, WebM, or MKV) with stream copy (-c copy, no re-encoding unless converting; falls back to -c:v copy if the container rejects the raw audio codec).\n\nIf FFmpeg is not present when the download begins, the best quality that contains both audio and video (when applicable) will be downloaded instead with yt-dlp, which will usually result in a lower quality on certain platforms.\n\nPlease note that downloading with FFmpeg may end up being slower than downloading with yt-dlp, as it would likely be downloading multiple streams at once. You can disable this in the settings through the "${config.strings.downloadWithFFmpeg}" option!`)
         } else if(hasFFmpeg && !downloadWithFFmpeg && downloadBest && downloadBest.innerHTML != possibleBestQualityStr) {
             downloadBest.innerHTML = possibleBestQualityStr
             downloadBest.setAttribute(`title`, `The option "${config.strings.ffmpegDownloading}" is disabled; the best quality that contains both audio and video (when applicable) will be downloaded instead with yt-dlp, which will usually result in a lower quality on certain platforms in comparison to downloading with FFmpeg (which will simultaneously download the best audio AND video format).`)
@@ -475,10 +489,22 @@ const qualityButtons = ({node, card, info, overrideDownloadObj, centerURLBox, re
         }
     }
 
+    const downloadBestAudio = node.querySelector(`#downloadBestAudio`);
+    const downloadBestVideo = node.querySelector(`#downloadBestVideo`);
+
+    if(downloadBestAudio) {
+        downloadBestAudio.setAttribute(`title`, `Downloads the best audio-only stream.`);
+    }
+
+    if(downloadBestVideo) {
+        downloadBestVideo.innerHTML = downloadBestVideo.innerHTML.replace(`Best Video`, `Video Only`);
+        downloadBestVideo.setAttribute(`title`, `Video-only stream (no audio on most platforms). Use Full Quality* for video + audio.`);
+    }
+
     //highlightButton(downloadBest, colorScheme)
     if(downloadBest) downloadBest.onclick = () => btnClick(downloadBest, 0);
-    if(node.querySelector(`#downloadBestAudio`)) node.querySelector(`#downloadBestAudio`).onclick = () => btnClick(node.querySelector(`#downloadBestAudio`), 1);
-    if(node.querySelector(`#downloadBestVideo`)) node.querySelector(`#downloadBestVideo`).onclick = () => btnClick(node.querySelector(`#downloadBestVideo`), 2);
+    if(downloadBestAudio) downloadBestAudio.onclick = () => btnClick(downloadBestAudio, 1);
+    if(downloadBestVideo) downloadBestVideo.onclick = () => btnClick(downloadBestVideo, 2);
 
     node.querySelector(`#confirmDownload`).onclick = () => send({card, node, info, format: qualities[currentSelected] || qualities[0], overrideDownloadObj, centerURLBox});
 }

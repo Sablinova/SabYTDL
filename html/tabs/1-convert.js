@@ -833,14 +833,16 @@ tabs[`Convert`] = {
                             
                             const confirmDownload = () => {
                                 saveOptionsAnimations.fadeOut(btn, saveOptions, btnClick);
-        
+
                                 btn.disabled = true;
-        
-                                card.style.opacity = 0.5;
-        
+
                                 console.log(format.format_id)
-        
-                                startDownload(card, getSaveOptions(card, format))
+
+                                startDownload(card, getSaveOptions(card, format), { keepCard: true })
+
+                                setTimeout(() => {
+                                    btn.disabled = false;
+                                }, 1000);
                             }
         
                             card.querySelector(`#conversionDiv`).appendChild(card.querySelector(`#outputExtension`));

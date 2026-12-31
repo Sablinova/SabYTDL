@@ -886,13 +886,19 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                                     card.querySelector(`#innerFormatCard`).appendChild(saveOptions)
             
                                     const confirmDownload = () => {
-                                        saveOptionsAnimations.fadeOut(card.querySelector(`#confirmDownload`), saveOptions);
-                
-                                        card.querySelector(`#confirmDownload`).disabled = true;
-                
-                                        card.style.opacity = 0.5;
-                
-                                        startDownload(card, getSaveOptions(card, Object.assign({}, info, { entries: null }, entry)))
+                                        const confirmBtn = card.querySelector(`#confirmDownload`);
+                                        if(!confirmBtn.dataset.origHtml) confirmBtn.dataset.origHtml = confirmBtn.innerHTML;
+                                        saveOptionsAnimations.fadeOut(confirmBtn, saveOptions);
+
+                                        confirmBtn.disabled = true;
+                                        confirmBtn.innerHTML = `<i class="fas fa-check" id="icon" style="margin-right: 6px;"></i>Queued!`;
+
+                                        startDownload(card, getSaveOptions(card, Object.assign({}, info, { entries: null }, entry)), { keepCard: true })
+
+                                        setTimeout(() => {
+                                            confirmBtn.disabled = false;
+                                            if(confirmBtn.dataset.origHtml) confirmBtn.innerHTML = confirmBtn.dataset.origHtml;
+                                        }, 1000);
                                     }
         
                                     card.querySelector(`#confirmDownload`).onclick = () => confirmDownload();
@@ -1036,13 +1042,11 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                             
                             const confirmDownload = () => {
                                 saveOptionsAnimations.fadeOut(btn, saveOptions, btnClick);
-        
+
                                 btn.disabled = true;
-        
-                                card.style.opacity = 0.5;
-        
+
                                 console.log(format.format_id)
-        
+
                                 const resolvedFormat = (recMeta && format.video && !format.audio)
                                     ? (format.ext === `mp4`
                                         ? `${format.format_id}+ba[ext=m4a]/${format.format_id}+ba/${format.format_id}`
@@ -1051,7 +1055,11 @@ if(!tabs[`Download`]) tabs[`Download`] = {
                                             : `${format.format_id}+ba/${format.format_id}`))
                                     : format.format_id;
 
-                                startDownload(card, getSaveOptions(card, Object.assign({}, info, { formats: [ format ], selectedConversion: format.selectedConversion, trim: format.trim }), { format: resolvedFormat }))
+                                startDownload(card, getSaveOptions(card, Object.assign({}, info, { formats: [ format ], selectedConversion: format.selectedConversion, trim: format.trim }), { format: resolvedFormat }), { keepCard: true })
+
+                                setTimeout(() => {
+                                    btn.disabled = false;
+                                }, 1000);
                             }
         
                             //card.querySelector(`#convertDownload`).parentElement.removeChild(card.querySelector(`#convertDownload`));
